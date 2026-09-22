@@ -65,6 +65,9 @@ local function log_policy_action(req, name)
 			name, kres.dname2str(qry.sname), kres.tostring.type[qry.stype])
 	end
 end
+-- kr_log_req1() invokes req->trace_log (an ffi.cast callback); LuaJIT panics
+-- when that happens from C called out of a compiled trace.
+jit.off(log_policy_action)
 
 -- policy functions are defined below
 local policy = {}

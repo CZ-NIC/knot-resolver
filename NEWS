@@ -6,6 +6,7 @@ Bugfixes
 - /network/listen: allow dots in interface names to support VLANs (!1940)
 - /local-data: edge cases during canonization of RPZ data (!1943)
 - cache: over-extending data.mdb if size changed, regressed in 6.5.1 (!1943)
+- avoid "bad callback" from Lua when debug-logging during serve-stale (!1949)
 
 
 Knot Resolver 6.5.1 (2026-10-22)
