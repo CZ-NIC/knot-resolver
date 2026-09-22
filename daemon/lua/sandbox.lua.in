@@ -45,6 +45,11 @@ function log_qry(qry, grp, fmt, ...)
 	ffi.C.kr_log_q1(qry, grp, ffi.C.kr_log_grp2name(grp),
 		'%s\n', string.format(fmt, ...))
 end
+-- kr_log_req1()/kr_log_q1() invoke req->trace_log, an ffi.cast callback.
+-- LuaJIT panics ("bad callback") when such a callback is entered from C code
+-- that was called from a compiled trace, so keep these out of the JIT.
+jit.off(log_req)
+jit.off(log_qry)
 
 function panic(fmt, ...)
         print(debug.traceback('error occurred here (config filename:lineno is '
@@ -103,6 +108,9 @@ worker.resolve_pkt = function (pkt, options, finish, init)
 
 	return ffi.C.worker_resolve_exec(task, pkt) == 0
 end
+-- worker_resolve_exec() may synchronously invoke trace_log/trace_finish/stale_cb
+-- ffi.cast callbacks; entering one from a compiled trace makes LuaJIT panic.
+jit.off(worker.resolve_pkt)
 
 worker.resolve = function (qname, qtype, qclass, options, finish, init)
 	-- Alternatively use named arguments
