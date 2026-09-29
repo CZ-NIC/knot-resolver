@@ -45,7 +45,6 @@ class ViewSchema(ConfigSchema):
     answer: Optional[Literal["allow", "refused", "noanswer"]] = None
     options: ViewOptionsSchema = ViewOptionsSchema()
 
-
     def _validate(self) -> None:
         if self.uuid_file is not None:
             if self.subnets:
