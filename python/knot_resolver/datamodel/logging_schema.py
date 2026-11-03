@@ -10,10 +10,11 @@ LogLevelEnum = Literal["crit", "err", "warning", "notice", "info", "debug"]
 LogTargetEnum = Literal["syslog", "stderr", "stdout"]
 
 LogGroupsProcessesEnum = Literal[
-    "manager",
+    "launcher",
     "supervisord",
-    "policy-loader",
-    "kresd",
+    "manager",
+    "workers",
+    "loader",
     "cache-gc",
 ]
 
@@ -78,6 +79,8 @@ LogGroupsKresdEnum = Literal[
 ]
 
 LogGroupsEnum = Literal[LogGroupsProcessesEnum, LogGroupsManagerEnum, LogGroupsKresdEnum]
+
+KRES_LOGTARGET_ENV_VAR = "KRES_LOGTARGET"
 
 
 class DnstapSchema(ConfigSchema):
