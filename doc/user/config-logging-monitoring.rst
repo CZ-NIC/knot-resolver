@@ -38,7 +38,7 @@ E.g. on distributions using systemd-journald use command ``journalctl -eu knot-r
       Other groups are logged to the log based on the initial level.
 
       Use the following to enable ``debug`` logging for individual parts of the resolver:
-      ``manager``, ``supervisord``, ``policy-loader``, ``kresd`` and ``cache-gc``.
+      ``launcher``, ``supervisord``, ``manager``, ``workers``, ``loader`` and ``cache-gc``.
       Even more specific debug logging groups are defined by kresd worker `here <./dev/logging_api.html>`_
       or by the Manager ``files``, ``metrics`` and ``server``.
 
