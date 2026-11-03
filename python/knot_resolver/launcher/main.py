@@ -16,6 +16,6 @@ LAUNCHER_DESCRIPTION = (
 
 def main() -> None:
     args = parse_args(LAUNCHER_DESCRIPTION)
-    start_logging(args, "launcher")
+    start_logging("launcher", args, True)
     exit_code = asyncio.run(start_resolver(args))
     sys.exit(exit_code)
