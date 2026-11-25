@@ -419,6 +419,7 @@ static int send_data_callback(nghttp2_session *h2, nghttp2_frame *frame, const u
 	struct protolayer_iter_ctx *ctx = source->ptr;
 	struct protolayer_payload *pld = &ctx->payload;
 
+	bool short_lived = pld->short_lived;
 	struct iovec bufiov;
 	struct iovec *dataiov;
 	int dataiovcnt;
@@ -447,10 +448,9 @@ static int send_data_callback(nghttp2_session *h2, nghttp2_frame *frame, const u
 		dataiov = &bufiov;
 		dataiovcnt = 1;
 
-		wire_buf_trim(pld->wire_buf, to_copy);
-		if (wire_buf_data_length(pld->wire_buf) == 0) {
-			wire_buf_reset(pld->wire_buf);
-		}
+		/* We call trim/reset on the wire_buf after submitting iovec,
+		 * but wire_buf is currently not used here anyway. */
+		short_lived = true;
 	} else if (pld->type == PROTOLAYER_PAYLOAD_IOVEC) {
 		if (pld->iovec.cnt <= 0)
 			return NGHTTP2_ERR_PAUSE;
@@ -514,8 +514,15 @@ static int send_data_callback(nghttp2_session *h2, nghttp2_frame *frame, const u
 
 	kr_assert(cur == iovcnt);
 	int ret = session2_wrap_after(http->h.session, PROTOLAYER_TYPE_HTTP,
-			protolayer_payload_iovec(dest_iov, cur, false),
+			protolayer_payload_iovec(dest_iov, cur, short_lived),
 			NULL, callback_finished_free_baton, sdctx);
+
+	if (pld->type == PROTOLAYER_PAYLOAD_WIRE_BUF) {
+		wire_buf_trim(pld->wire_buf, dataiov->iov_len);
+		if (wire_buf_data_length(pld->wire_buf) == 0) {
+			wire_buf_reset(pld->wire_buf);
+		}
+	}
 
 	if (ret < 0)
 		return ret;
@@ -946,32 +953,34 @@ static enum protolayer_iter_cb_result pl_http_unwrap(
 	if (!http->h2)
 		return protolayer_break(ctx, kr_error(ENOSYS));
 
-	struct protolayer_payload pld = ctx->payload;
-	if (pld.type == PROTOLAYER_PAYLOAD_WIRE_BUF) {
-		pld = protolayer_payload_as_buffer(&pld);
-	}
+	const struct protolayer_payload pld = ctx->payload;
 
-	if (pld.type == PROTOLAYER_PAYLOAD_BUFFER) {
+	switch (pld.type) {
+	case PROTOLAYER_PAYLOAD_WIRE_BUF:
+		ret = nghttp2_session_mem_recv(http->h2,
+				wire_buf_data(pld.wire_buf), wire_buf_data_length(pld.wire_buf));
+		wire_buf_reset(pld.wire_buf);
+		break;
+	case PROTOLAYER_PAYLOAD_BUFFER:
 		ret = nghttp2_session_mem_recv(http->h2,
 				pld.buffer.buf, pld.buffer.len);
-		if (ret < 0) {
-			kr_log_debug(DOH, "[%p] nghttp2_session_mem_recv failed: %s (%zd)\n",
-					(void *)http->h2, nghttp2_strerror(ret), ret);
-			return protolayer_break(ctx, kr_error(EIO));
-		}
-	} else if (pld.type == PROTOLAYER_PAYLOAD_IOVEC) {
+		break;
+	case PROTOLAYER_PAYLOAD_IOVEC:
 		for (int i = 0; i < pld.iovec.cnt; i++) {
 			ret = nghttp2_session_mem_recv(http->h2,
 					pld.iovec.iov[i].iov_base,
 					pld.iovec.iov[i].iov_len);
-			if (ret < 0) {
-				kr_log_debug(DOH, "[%p] nghttp2_session_mem_recv failed: %s (%zd)\n",
-						(void *)http->h2, nghttp2_strerror(ret), ret);
-				return protolayer_break(ctx, kr_error(EIO));
-			}
+			if (ret < 0) break;
 		}
-	} else {
+		break;
+	default:
 		kr_assert(false && "Invalid payload type");
+		return protolayer_break(ctx, kr_error(EIO));
+	}
+
+	if (ret < 0) {
+		kr_log_debug(DOH, "[%p] nghttp2_session_mem_recv failed: %s (%zd)\n",
+				(void *)http->h2, nghttp2_strerror(ret), ret);
 		return protolayer_break(ctx, kr_error(EIO));
 	}
 
