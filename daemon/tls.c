@@ -150,16 +150,18 @@ static ssize_t kres_gnutls_pull(gnutls_transport_ptr_t h, void *buf, size_t len)
 				fully_consumed = true;
 		} else if (pld->type == PROTOLAYER_PAYLOAD_WIRE_BUF) {
 			size_t wbl = wire_buf_data_length(pld->wire_buf);
-			size_t to_copy = MIN(len, wbl);
-			memcpy(dest, wire_buf_data(pld->wire_buf), to_copy);
-			dest += to_copy;
-			len -= to_copy;
-			transfer += to_copy;
+			if (wbl > 0) {  // we may get the same wire_buf twice; resetting it would then cause memcpy call with NULL source
+				size_t to_copy = MIN(len, wbl);
+				memcpy(dest, wire_buf_data(pld->wire_buf), to_copy);
+				dest += to_copy;
+				len -= to_copy;
+				transfer += to_copy;
 
-			wire_buf_trim(pld->wire_buf, to_copy);
-			if (wire_buf_data_length(pld->wire_buf) == 0) {
-				wire_buf_reset(pld->wire_buf);
-				fully_consumed = true;
+				wire_buf_trim(pld->wire_buf, to_copy);
+				if (wire_buf_data_length(pld->wire_buf) == 0) {
+					wire_buf_reset(pld->wire_buf);
+					fully_consumed = true;
+				}
 			}
 		} else if (!pld->type) {
 			fully_consumed = true;
