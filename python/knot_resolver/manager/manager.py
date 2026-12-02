@@ -118,6 +118,7 @@ class KresManager:  # pylint: disable=too-many-instance-attributes
                 config.hostname,
                 # config.rundir not allowed to change
                 config.workers,
+                # config.workers_auto_max is already reflected in config.workers
                 # config.management not allowed to change and not affecting workers anyway
                 config.options,
                 config.network,

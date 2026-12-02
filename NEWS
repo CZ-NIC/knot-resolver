@@ -1,6 +1,11 @@
 Knot Resolver 6.6.0 (2026-1m-dd)
 ================================
 
+Improvements
+------------
+- Added option in the declarative configuration model (YAML).
+  - /workers-auto-max: limit the number of workers when /workers is set to 'auto' (!1950)
+
 Bugfixes
 --------
 - /network/listen: allow dots in interface names to support VLANs (!1940)

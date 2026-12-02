@@ -47,6 +47,15 @@
             "description": "The number of running kresd (Knot Resolver daemon) workers. If set to 'auto', it is equal to number of CPUs available.",
             "default": 1
         },
+        "workers-auto-max": {
+            "type": [
+                "integer",
+                "null"
+            ],
+            "minimum": 1,
+            "description": "The maximum number of kresd (Knot Resolver daemon) workers to start if 'workers' is set to 'auto'.",
+            "default": null
+        },
         "management": {
             "description": "Configuration of management HTTP API.",
             "type": "object",

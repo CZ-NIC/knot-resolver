@@ -99,3 +99,25 @@ def test_config_json_schema():
                 raise Exception(f"failed to serialize '{path}': {e}") from e
 
     recser(dct)
+
+
+def test_workers_auto_max(monkeypatch):
+    from knot_resolver.datamodel import config_schema
+
+    monkeypatch.setattr(config_schema, "_cpu_count", lambda: 28)
+
+    # auto is limited by workers-max
+    config = KresConfig({"workers": "auto", "workers-auto-max": 8})
+    assert int(config.workers) == 8
+
+    # workers-max does not raise the number of workers above the CPU count
+    config = KresConfig({"workers": "auto", "workers-auto-max": 64})
+    assert int(config.workers) == 28
+
+    # without workers-max, auto uses all CPUs
+    config = KresConfig({"workers": "auto"})
+    assert int(config.workers) == 28
+
+    # workers-max does not affect an explicitly configured number of workers
+    config = KresConfig({"workers": 16, "workers-auto-max": 8})
+    assert int(config.workers) == 16
