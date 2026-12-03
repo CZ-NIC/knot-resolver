@@ -3,9 +3,10 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from .args import parse_args
+from knot_resolver.common.args import parse_args
+from knot_resolver.common.logging import start_logging
+
 from .launcher import start_resolver
-from .logging import start_logging
 
 
 def main() -> None:
