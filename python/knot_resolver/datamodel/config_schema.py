@@ -4,8 +4,9 @@ import os
 import socket
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 
+from knot_resolver import __version__
 from knot_resolver.capabilities import SUPPORTS_WORKERS
-from knot_resolver.constants import API_SOCK_FILE, RUN_DIR, VERSION
+from knot_resolver.constants import API_SOCK_FILE, RUN_DIR
 from knot_resolver.datamodel.cache_schema import CacheSchema
 from knot_resolver.datamodel.defer_schema import DeferSchema
 from knot_resolver.datamodel.dns64_schema import Dns64Schema
@@ -275,9 +276,9 @@ def kres_config_json_schema() -> Dict[str, Any]:
     set_global_validation_context(Context(None, False))
 
     schema = KresConfig.json_schema(
-        schema_id=f"https://www.knot-resolver.cz/documentation/v{VERSION}/_static/config.schema.json",
+        schema_id=f"https://www.knot-resolver.cz/documentation/v{__version__}/_static/config.schema.json",
         title="Knot Resolver configuration JSON schema",
-        description=f"Version Knot Resolver {VERSION}",
+        description=f"Version Knot Resolver {__version__}",
     )
     # setting back to previous values
     set_global_validation_context(context)

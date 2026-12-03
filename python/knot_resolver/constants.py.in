@@ -1,7 +1,6 @@
 import sysconfig
 from pathlib import Path
 
-VERSION = "@version@"
 USER = "@user@"
 GROUP = "@group@"
 

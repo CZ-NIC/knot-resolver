@@ -6,7 +6,8 @@ import signal
 from pwd import getpwuid
 from typing import TYPE_CHECKING, Any
 
-from .constants import USER, VERSION
+from . import __version__
+from .constants import USER
 from .controller import SupervisordController
 from .controller.exceptions import ControllerError
 from .datamodel.config_schema import KresConfig, get_rundir_without_validation
@@ -80,7 +81,7 @@ if IS_LINUX:
 
 
 async def start_resolver(args: KresArgs) -> int:
-    logger.notice(f"Starting Knot Resolver {VERSION}...")
+    logger.notice(f"Starting Knot Resolver {__version__}...")
 
     # Block signals during initialization
     blocked_signals = {signal.SIGHUP, signal.SIGINT, signal.SIGTERM}

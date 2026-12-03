@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from knot_resolver.constants import CONFIG_FILE, VERSION
+from knot_resolver import __version__
+from knot_resolver.constants import CONFIG_FILE
 
 from . import commands
 
@@ -54,7 +55,7 @@ def get_client_parser() -> argparse.ArgumentParser:
         "-V",
         "--version",
         action="version",
-        version=VERSION,
+        version=__version__,
         help="get version and exit",
     )
     config_or_socket = parser.add_mutually_exclusive_group()

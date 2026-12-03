@@ -1,7 +1,6 @@
 import sysconfig
 from pathlib import Path
 
-VERSION = "6.5.1"
 USER = "knot-resolver"
 GROUP = "knot-resolver"
 

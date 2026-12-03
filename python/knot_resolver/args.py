@@ -4,7 +4,9 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 
-from .constants import CONFIG_FILE, VERSION
+from knot_resolver import __version__
+
+from .constants import CONFIG_FILE
 
 DEFAULT_DESCRIPTION = (
     "Knot Resolver - A modern, high-performance, modular DNS resolver "
@@ -27,7 +29,7 @@ def create_parser(description: str) -> argparse.ArgumentParser:
         "-V",
         "--version",
         action="version",
-        version=VERSION,
+        version=__version__,
         help="Show the version and exit.",
     )
     parser.add_argument(
