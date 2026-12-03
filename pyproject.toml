@@ -59,7 +59,7 @@ docs = [
 homepage = "https://www.knot-resolver.cz"
 
 [project.scripts]
-knot-resolver = "knot_resolver.main:main"
+knot-resolver = "knot_resolver.launcher.main:main"
 kres-manager = "knot_resolver.manager.main:main"
 kresctl = "knot_resolver.client.main:main"
 

@@ -10,12 +10,14 @@ packages = [
     "knot_resolver",
     "knot_resolver.client",
     "knot_resolver.client.commands",
+    "knot_resolver.common",
     "knot_resolver.controller",
     "knot_resolver.controller.notify",
     "knot_resolver.controller.plugin",
     "knot_resolver.datamodel",
     "knot_resolver.datamodel.templates",
     "knot_resolver.datamodel.types",
+    "knot_resolver.launcher",
     "knot_resolver.manager",
     "knot_resolver.manager.files",
     "knot_resolver.manager.metrics",
@@ -49,7 +51,7 @@ extras_require = {
 
 entry_points = {
     "console_scripts": [
-        "knot-resolver = knot_resolver.main:main",
+        "knot-resolver = knot_resolver.launcher.main:main",
         "kres-manager = knot_resolver.manager.main:main",
         "kresctl = knot_resolver.client.main:main"
     ]
