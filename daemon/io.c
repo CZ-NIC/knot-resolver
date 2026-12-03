@@ -846,7 +846,7 @@ static void xdp_rx(uv_poll_t* handle, int status, int events)
 		session2_unwrap(xhd->session,
 				protolayer_payload_buffer(
 					msg->payload.iov_base,
-					msg->payload.iov_len, false),
+					msg->payload.iov_len, true),
 				&comm, NULL, NULL);
 		if (ret)
 			kr_log_debug(XDP, "worker_submit() == %d: %s\n", ret, kr_strerror(ret));
