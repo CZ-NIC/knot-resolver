@@ -6,7 +6,7 @@ from __future__ import annotations
 from functools import partial, wraps
 from typing import TYPE_CHECKING
 
-from knot_resolver.constants import NOTIFY_SUPPORT
+from knot_resolver.capabilities import SUPPORTS_NOTIFY
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -46,7 +46,7 @@ def append_call(
     return wrapper
 
 
-if NOTIFY_SUPPORT:
+if SUPPORTS_NOTIFY:
     import os
     import signal
     import time
@@ -233,7 +233,7 @@ if NOTIFY_SUPPORT:
 def inject(supervisord: Supervisor, **_config: object) -> None:
     logger: SupervisorLogger = supervisord.options.logger
 
-    if NOTIFY_SUPPORT:
+    if SUPPORTS_NOTIFY:
         notify_support_patch(supervisord)
     else:
         logger.warn("The 'notify' feature is not supported on this system. It is available only on Linux systems.")

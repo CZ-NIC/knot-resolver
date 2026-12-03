@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from knot_resolver.constants import CACHE_GC_EXECUTABLE, DAEMON_EXECUTABLE, MANAGER_EXECUTABLE, NOTIFY_SUPPORT
+from knot_resolver.capabilities import SUPPORTS_NOTIFY
+from knot_resolver.constants import CACHE_GC_EXECUTABLE, DAEMON_EXECUTABLE, MANAGER_EXECUTABLE
 from knot_resolver.datamodel.config_schema import workers_max_count
 
 if TYPE_CHECKING:
@@ -66,7 +67,7 @@ class SubprocessConfig:
         startsecs = 0
 
         environment = ""
-        if NOTIFY_SUPPORT:
+        if SUPPORTS_NOTIFY:
             startsecs = 600
             environment += f"{ENV_X_SUPERVISORD_TYPE_NOTIFY}"
 
@@ -100,7 +101,7 @@ class SubprocessConfig:
         environment = ENV_SYSTEMD_INSTANCE
         startsecs = 3
 
-        if NOTIFY_SUPPORT:
+        if SUPPORTS_NOTIFY:
             # There is support for systemd NOTIFY message.
             # Here, 'startsecs' serves as a timeout for waiting for notify message.
             environment += f",{ENV_X_SUPERVISORD_TYPE_NOTIFY}"

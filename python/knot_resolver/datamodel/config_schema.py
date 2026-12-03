@@ -4,7 +4,8 @@ import os
 import socket
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 
-from knot_resolver.constants import API_SOCK_FILE, RUN_DIR, VERSION, WORKERS_SUPPORT
+from knot_resolver.capabilities import SUPPORTS_WORKERS
+from knot_resolver.constants import API_SOCK_FILE, RUN_DIR, VERSION
 from knot_resolver.datamodel.cache_schema import CacheSchema
 from knot_resolver.datamodel.defer_schema import DeferSchema
 from knot_resolver.datamodel.dns64_schema import Dns64Schema
@@ -19,7 +20,7 @@ from knot_resolver.datamodel.monitoring_schema import MonitoringSchema
 from knot_resolver.datamodel.network_schema import NetworkSchema
 from knot_resolver.datamodel.options_schema import OptionsSchema
 from knot_resolver.datamodel.rate_limiting_schema import RateLimitingSchema
-from knot_resolver.datamodel.templates import WORKER_CONFIG_TEMPLATE, LOADER_CONFIG_TEMPLATE
+from knot_resolver.datamodel.templates import LOADER_CONFIG_TEMPLATE, WORKER_CONFIG_TEMPLATE
 from knot_resolver.datamodel.types import EscapedStr, IntPositive, WritableDir
 from knot_resolver.datamodel.view_schema import ViewSchema
 from knot_resolver.utils.modeling import ConfigSchema
@@ -167,11 +168,11 @@ class KresConfig(ConfigSchema):
             "On this system, you cannot run more than one worker because "
             "SO_REUSEPORT (Linux) or SO_REUSEPORT_LB (FreeBSD) socket option is not supported."
         )
-        if not WORKERS_SUPPORT and (int(obj.workers) > 1):
+        if not SUPPORTS_WORKERS and (int(obj.workers) > 1):
             raise ValueError(no_workers_support_msg)
 
         if obj.workers == "auto":
-            if not WORKERS_SUPPORT:
+            if not SUPPORTS_WORKERS:
                 logger.info(
                     "Running on system without support for multiple workers,"
                     f"' workers' configuration automatically set to 1. {no_workers_support_msg}"

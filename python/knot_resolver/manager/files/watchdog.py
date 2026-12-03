@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from knot_resolver.constants import WATCHDOG_LIB
+from knot_resolver.capabilities import HAS_WATCHDOG
 from knot_resolver.datamodel import KresConfig
 from knot_resolver.manager.config_store import ConfigStore, only_on_real_changes_update
 from knot_resolver.manager.triggers import cancel_cmd, trigger_cmd, trigger_renew
@@ -21,7 +21,7 @@ def watched_files_config(config: KresConfig) -> List[Any]:
     ]
 
 
-if WATCHDOG_LIB:
+if HAS_WATCHDOG:
     from watchdog.events import (
         FileSystemEvent,
         FileSystemEventHandler,
@@ -106,7 +106,7 @@ if WATCHDOG_LIB:
 
 @only_on_real_changes_update(watched_files_config)
 async def _init_files_watchdog(config: KresConfig, force: bool = False) -> None:
-    if WATCHDOG_LIB:
+    if HAS_WATCHDOG:
         global _files_watchdog
 
         if _files_watchdog:

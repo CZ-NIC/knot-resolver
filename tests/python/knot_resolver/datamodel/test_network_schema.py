@@ -3,7 +3,7 @@ from typing import Any, Dict, Optional
 import pytest
 from pytest import raises
 
-from knot_resolver.constants import WATCHDOG_LIB
+from knot_resolver.capabilities import HAS_WATCHDOG
 from knot_resolver.datamodel.network_schema import ListenSchema, NetworkSchema, TLSSchema
 from knot_resolver.datamodel.types import InterfaceOptionalPort, PortNumber
 from knot_resolver.utils.modeling.exceptions import DataValidationError
@@ -90,5 +90,5 @@ def test_listen_invalid(listen: Dict[str, Any]):
     ],
 )
 def test_tls_watchdog(tls: Dict[str, Any]):
-    expected: bool = WATCHDOG_LIB if tls["watchdog"] == "auto" else tls["watchdog"]
+    expected: bool = HAS_WATCHDOG if tls["watchdog"] == "auto" else tls["watchdog"]
     assert TLSSchema(tls).watchdog == expected
