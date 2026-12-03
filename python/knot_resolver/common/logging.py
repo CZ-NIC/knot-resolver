@@ -8,9 +8,10 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
+    from knot_resolver.datamodel import KresConfig
+    from knot_resolver.datamodel.logging_schema import LogLevelEnum
+
     from .args import KresArgs
-    from .datamodel import KresConfig
-    from .datamodel.logging_schema import LogLevelEnum
 
 
 class LogTarget(str, Enum):

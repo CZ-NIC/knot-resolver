@@ -5,8 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from knot_resolver import __version__
-
-from .constants import KRES_CONFIG_FILE_DEFAULT
+from knot_resolver.constants import KRES_CONFIG_FILE_DEFAULT
 
 DEFAULT_DESCRIPTION = (
     "Knot Resolver - A modern, high-performance, modular DNS resolver "
