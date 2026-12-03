@@ -8,7 +8,7 @@ from pathlib import Path
 from pwd import getpwnam, getpwuid
 from typing import Any, Dict, Tuple, Type, TypeVar
 
-from knot_resolver.constants import GROUP, USER
+from knot_resolver.constants import KRES_GROUP, KRES_USER
 from knot_resolver.datamodel.globals import get_permissions_default, get_resolve_root, get_strict_validation
 from knot_resolver.utils.modeling.base_value_type import BaseValueType
 
@@ -167,8 +167,8 @@ def _check_permission(dest_path: Path, perm_mode: _PermissionMode) -> bool:
 
     # running outside the manager (client, ...)
     if get_permissions_default():
-        user_uid = getpwnam(USER).pw_uid
-        user_gid = getgrnam(GROUP).gr_gid
+        user_uid = getpwnam(KRES_USER).pw_uid
+        user_gid = getgrnam(KRES_GROUP).gr_gid
     # running under root privileges
     elif os.geteuid() == 0:
         return True
@@ -213,7 +213,7 @@ class ReadableFile(File):
         super().__init__(source_value, parents=parents, object_path=object_path)
 
         if self.strict_validation and not _check_permission(self._value, _PermissionMode.READ):
-            msg = f"{USER}:{GROUP} has insufficient permissions to read '{self._value}'"
+            msg = f"{KRES_USER}:{KRES_GROUP} has insufficient permissions to read '{self._value}'"
             if not os.access(self._value, os.R_OK):
                 raise ValueError(msg)
             logger.info(f"{msg}, but the resolver can somehow (ACLs, ...) read the file")
@@ -234,7 +234,7 @@ class WritableDir(Dir):
         if self.strict_validation and not _check_permission(
             self._value, _PermissionMode.WRITE | _PermissionMode.EXECUTE
         ):
-            msg = f"{USER}:{GROUP} has insufficient permissions to write/execute '{self._value}'"
+            msg = f"{KRES_USER}:{KRES_GROUP} has insufficient permissions to write/execute '{self._value}'"
             if not os.access(self._value, os.W_OK | os.X_OK):
                 raise ValueError(msg)
             logger.info(f"{msg}, but the resolver can somehow (ACLs, ...) write to the directory")
@@ -256,7 +256,7 @@ class WritableFilePath(FilePath):
         if self.strict_validation:
             # check that parent dir is writable
             if not _check_permission(self._value.parent, _PermissionMode.WRITE | _PermissionMode.EXECUTE):
-                msg = f"{USER}:{GROUP} has insufficient permissions to write/execute '{self._value.parent}'"
+                msg = f"{KRES_USER}:{KRES_GROUP} has insufficient permissions to write/execute '{self._value.parent}'"
                 # os.access() on the dir just provides a more precise message,
                 # as the os.access() on the file below check everything in one go
                 if not os.access(self._value.parent, os.W_OK | os.X_OK):
@@ -265,7 +265,7 @@ class WritableFilePath(FilePath):
 
             # check that existing file is writable
             if self._value.exists() and not _check_permission(self._value, _PermissionMode.WRITE):
-                msg = f"{USER}:{GROUP} has insufficient permissions to write/execute '{self._value}'"
+                msg = f"{KRES_USER}:{KRES_GROUP} has insufficient permissions to write/execute '{self._value}'"
                 if not os.access(self._value, os.W_OK):
                     raise ValueError(msg)
                 logger.info(f"{msg}, but the resolver can somehow (ACLs, ...) write to the file")

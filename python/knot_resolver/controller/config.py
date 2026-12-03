@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from knot_resolver.capabilities import SUPPORTS_NOTIFY
-from knot_resolver.constants import CACHE_GC_EXECUTABLE, DAEMON_EXECUTABLE, MANAGER_EXECUTABLE
+from knot_resolver.constants import KRES_CACHE_GC_EXECUTABLE, KRES_DAEMON_EXECUTABLE, KRES_MANAGER_EXECUTABLE
 from knot_resolver.datamodel.config_schema import workers_max_count
 
 if TYPE_CHECKING:
@@ -71,8 +71,8 @@ class SubprocessConfig:
             startsecs = 600
             environment += f"{ENV_X_SUPERVISORD_TYPE_NOTIFY}"
 
-        command_args: tuple[str, ...] = (str(MANAGER_EXECUTABLE),)
-        if not MANAGER_EXECUTABLE.exists():
+        command_args: tuple[str, ...] = (str(KRES_MANAGER_EXECUTABLE),)
+        if not KRES_MANAGER_EXECUTABLE.exists():
             command_args = (
                 str(shutil.which("python3")),
                 "-m",
@@ -108,7 +108,7 @@ class SubprocessConfig:
             startsecs = 60
 
         config_path = Path(WORKER_CONFIG_FILE_NAME).absolute()
-        command_args: tuple[str, ...] = (str(DAEMON_EXECUTABLE), "--config", str(config_path), "-n")
+        command_args: tuple[str, ...] = (str(KRES_DAEMON_EXECUTABLE), "--config", str(config_path), "-n")
 
         return SubprocessConfig(
             command=" ".join(command_args),
@@ -120,7 +120,7 @@ class SubprocessConfig:
     @staticmethod
     def create_loader(_args: KresArgs, _config: KresConfig) -> SubprocessConfig:
         config_path = Path(LOADER_CONFIG_FILE_NAME).absolute()
-        command_args: tuple[str, ...] = (str(DAEMON_EXECUTABLE), "--config", str(config_path), "-c", "-", "-n")
+        command_args: tuple[str, ...] = (str(KRES_DAEMON_EXECUTABLE), "--config", str(config_path), "-c", "-", "-n")
 
         return SubprocessConfig(
             command=" ".join(command_args),
@@ -129,7 +129,7 @@ class SubprocessConfig:
     @staticmethod
     def create_cache_gc(_args: KresArgs, config: KresConfig) -> SubprocessConfig:
         cache_dir = str(config.cache.storage)
-        command_args: tuple[str, ...] = (str(CACHE_GC_EXECUTABLE), "-c", cache_dir)
+        command_args: tuple[str, ...] = (str(KRES_CACHE_GC_EXECUTABLE), "-c", cache_dir)
 
         cache_gc_config = config.cache.garbage_collector
         command_args += (

@@ -7,7 +7,7 @@ from pwd import getpwuid
 from typing import TYPE_CHECKING, Any
 
 from . import __version__
-from .constants import USER
+from .constants import KRES_USER
 from .controller import SupervisordController
 from .controller.exceptions import ControllerError
 from .datamodel.config_schema import KresConfig, get_rundir_without_validation
@@ -93,10 +93,10 @@ async def start_resolver(args: KresArgs) -> int:
     try:
         # Check that we are running under the intended user
         current_user = getpwuid(os.getuid()).pw_name
-        if current_user != USER:
+        if current_user != KRES_USER:
             logger.warning(
                 "Knot Resolver does not run as the default '%s' user, but as '%s' instead. %s",
-                USER,
+                KRES_USER,
                 current_user,
                 warning_msg,
             )

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from knot_resolver import __version__
-from knot_resolver.constants import CONFIG_FILE
+from knot_resolver.constants import KRES_CONFIG_FILE_DEFAULT
 
 from . import commands
 
@@ -69,7 +69,7 @@ def get_client_parser() -> argparse.ArgumentParser:
         "-c",
         "--config",
         type=Path,
-        default=CONFIG_FILE,
+        default=KRES_CONFIG_FILE_DEFAULT,
         metavar="FILE",
         help="Path to the resolver's YAML or JSON configuration file with the management API configuration."
         "Cannot be used together with '--socket'.",

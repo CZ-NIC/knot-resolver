@@ -1,21 +1,25 @@
 import sysconfig
 from pathlib import Path
 
-USER = "@user@"
-GROUP = "@group@"
+# Service account
+KRES_USER = "@user@"
+KRES_GROUP = "@group@"
 
-# dirs paths
-RUN_DIR = Path("@run_dir@")
-ETC_DIR = Path("@etc_dir@")
-CACHE_DIR = Path("@cache_dir@")
-SBIN_DIR = Path("@sbin_dir@")
-PYBIN_DIR = Path(sysconfig.get_path("scripts"))
+# Default runtime directories
+KRES_RUN_DIR_DEFAULT = Path("@run_dir@")
+KRES_ETC_DIR_DEFAULT = Path("@etc_dir@")
+KRES_CACHE_DIR_DEFAULT = Path("@cache_dir@")
 
-# files paths
-CONFIG_FILE = ETC_DIR / "config.yaml"
-API_SOCK_FILE = RUN_DIR / "kres-api.sock"
+# Default configuration and runtime files
+KRES_CONFIG_FILE_DEFAULT = KRES_ETC_DIR_DEFAULT / "config.yaml"
+KRES_API_SOCKET_FILE_DEFAULT = KRES_RUN_DIR_DEFAULT / "kres-api.sock"
 
-# executables paths
-DAEMON_EXECUTABLE = SBIN_DIR / "kresd"
-CACHE_GC_EXECUTABLE = SBIN_DIR / "kres-cache-gc"
-MANAGER_EXECUTABLE = PYBIN_DIR / "kres-manager"
+# Executable directories
+_SBIN_DIR = Path("@sbin_dir@")
+_PYBIN_DIR = Path(sysconfig.get_path("scripts"))
+
+# Executable paths
+KRES_MANAGER_EXECUTABLE = _PYBIN_DIR / "kres-manager"
+KRES_DAEMON_EXECUTABLE = _SBIN_DIR / "kresd"
+KRES_CACHE_GC_EXECUTABLE = _SBIN_DIR / "kres-cache-gc"
+KRES_CLIENT_EXECUTABLE = _PYBIN_DIR / "kresctl"

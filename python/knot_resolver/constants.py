@@ -1,21 +1,25 @@
 import sysconfig
 from pathlib import Path
 
-USER = "knot-resolver"
-GROUP = "knot-resolver"
+# Service account
+KRES_USER = "knot-resolver"
+KRES_GROUP = "knot-resolver"
 
-# dirs paths
-RUN_DIR = Path("/run/knot-resolver")
-ETC_DIR = Path("/etc/knot-resolver")
-CACHE_DIR = Path("/var/cache/knot-resolver")
-SBIN_DIR = Path("/usr/sbin")
-PYBIN_DIR = Path(sysconfig.get_path("scripts"))
+# Default runtime directories
+KRES_RUN_DIR_DEFAULT = Path("/run/knot-resolver")
+KRES_ETC_DIR_DEFAULT = Path("/etc/knot-resolver")
+KRES_CACHE_DIR_DEFAULT = Path("/var/cache/knot-resolver")
 
-# files paths
-CONFIG_FILE = ETC_DIR / "config.yaml"
-API_SOCK_FILE = RUN_DIR / "kres-api.sock"
+# Default configuration and runtime files
+KRES_CONFIG_FILE_DEFAULT = KRES_ETC_DIR_DEFAULT / "config.yaml"
+KRES_API_SOCKET_FILE_DEFAULT = KRES_RUN_DIR_DEFAULT / "kres-api.sock"
 
-# executables paths
-DAEMON_EXECUTABLE = SBIN_DIR / "kresd"
-CACHE_GC_EXECUTABLE = SBIN_DIR / "kres-cache-gc"
-MANAGER_EXECUTABLE = PYBIN_DIR / "kres-manager"
+# Executable directories
+_SBIN_DIR = Path("/usr/sbin")
+_PYBIN_DIR = Path(sysconfig.get_path("scripts"))
+
+# Executable paths
+KRES_MANAGER_EXECUTABLE = _PYBIN_DIR / "kres-manager"
+KRES_DAEMON_EXECUTABLE = _SBIN_DIR / "kresd"
+KRES_CACHE_GC_EXECUTABLE = _SBIN_DIR / "kres-cache-gc"
+KRES_CLIENT_EXECUTABLE = _PYBIN_DIR / "kresctl"
