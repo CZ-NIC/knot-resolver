@@ -21,6 +21,7 @@ kresd_src = files([
   'tls_ephemeral_credentials.c',
   'tls_session_ticket-srv.c',
   'udp_queue.c',
+  'wire_buf.c',
   'worker.c',
   'zimport.c',
 ])
