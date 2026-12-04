@@ -1218,11 +1218,10 @@ static ssize_t pl_tls_submit(gnutls_session_t tls_session,
 
 	switch (payload.type) {
 	case PROTOLAYER_PAYLOAD_WIRE_BUF:
-		ret = gnutls_record_send(tls_session,
-				wire_buf_data(payload.wire_buf), wire_buf_data_length(payload.wire_buf));
+		total_submitted = wire_buf_data_length(payload.wire_buf);
+		ret = gnutls_record_send(tls_session, wire_buf_data(payload.wire_buf), total_submitted);
 		wire_buf_reset(payload.wire_buf);
 		if (ret < 0) return ret;
-		total_submitted = wire_buf_data_length(payload.wire_buf);
 		break;
 
 	case PROTOLAYER_PAYLOAD_BUFFER:
