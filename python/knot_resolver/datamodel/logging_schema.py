@@ -1,8 +1,8 @@
 import os
 from typing import Any, List, Literal, Optional, Set, Type, Union, cast
 
+from knot_resolver.common.logging import KRES_LOGTARGET_ENV_VAR
 from knot_resolver.datamodel.types import WritableFilePath
-from knot_resolver.logging import KRES_LOGTARGET_ENV_VAR
 from knot_resolver.utils.modeling import ConfigSchema
 from knot_resolver.utils.modeling.base_schema import is_obj_type_valid
 

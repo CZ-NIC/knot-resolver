@@ -6,7 +6,7 @@ from enum import Enum, IntEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, cast
 
-from knot_resolver.logging import get_logger
+from knot_resolver.common.logging import get_logger
 
 from .config import LOADER_CONFIG_FILE_NAME, WORKER_CONFIG_FILE_NAME
 from .exceptions import ControllerError
