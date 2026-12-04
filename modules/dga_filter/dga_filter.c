@@ -20,7 +20,7 @@
 #include "model_features.h"
 
 #define DGA_FAIL_PROB -1
-#define DGA_BYPASS_MIN_SLD_LEN 4
+#define DGA_BYPASS_MIN_SLD_LEN 5
 
 struct {
 	bool model_loaded;
