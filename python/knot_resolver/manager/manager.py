@@ -7,7 +7,7 @@ from secrets import token_hex
 from subprocess import SubprocessError
 from typing import Any, Callable, List, Optional
 
-from knot_resolver.args import KresArgs
+from knot_resolver.common.args import KresArgs
 from knot_resolver.controller import SupervisordController
 from knot_resolver.controller.exceptions import ControllerError
 from knot_resolver.controller.subprocess import Subprocess, SubprocessID, SubprocessStatus, SubprocessType

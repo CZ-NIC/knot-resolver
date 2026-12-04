@@ -3,8 +3,8 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from knot_resolver.args import parse_args
-from knot_resolver.logging import start_logging
+from knot_resolver.common.args import parse_args
+from knot_resolver.common.logging import start_logging
 
 from .server import start_server
 

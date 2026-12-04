@@ -5,8 +5,8 @@ import socket
 import struct
 from pathlib import Path
 
+from knot_resolver.common.logging import get_logger
 from knot_resolver.controller.exceptions import ControllerNotifySocketError
-from knot_resolver.logging import get_logger
 
 NOTIFY_SOCKET = "NOTIFY_SOCKET"
 NOTIFY_SOCKET_NAME = "supervisor-notify-socket"

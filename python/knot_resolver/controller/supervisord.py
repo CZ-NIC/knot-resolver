@@ -14,7 +14,7 @@ from xmlrpc.client import Fault, ServerProxy
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from supervisor.xmlrpc import SupervisorTransport
 
-from knot_resolver.logging import get_logger
+from knot_resolver.common.logging import get_logger
 
 from .config import (
     SUPERVISORD_SOCKET_NAME,
@@ -27,7 +27,7 @@ from .subprocess import Subprocess, SubprocessID, SubprocessStatus, SubprocessTy
 if TYPE_CHECKING:
     from typing import Any
 
-    from knot_resolver.args import KresArgs
+    from knot_resolver.common.args import KresArgs
     from knot_resolver.datamodel import KresConfig
 
     class SupervisorRPC(Protocol):
