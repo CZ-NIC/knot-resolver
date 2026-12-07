@@ -4,7 +4,9 @@ import os
 import socket
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 
-from knot_resolver.constants import API_SOCK_FILE, RUN_DIR, VERSION, WORKERS_SUPPORT
+from knot_resolver import __version__
+from knot_resolver.capabilities import SUPPORTS_WORKERS
+from knot_resolver.constants import KRES_API_SOCKET_FILE_DEFAULT, KRES_RUN_DIR_DEFAULT
 from knot_resolver.datamodel.cache_schema import CacheSchema
 from knot_resolver.datamodel.defer_schema import DeferSchema
 from knot_resolver.datamodel.dns64_schema import Dns64Schema
@@ -19,7 +21,7 @@ from knot_resolver.datamodel.monitoring_schema import MonitoringSchema
 from knot_resolver.datamodel.network_schema import NetworkSchema
 from knot_resolver.datamodel.options_schema import OptionsSchema
 from knot_resolver.datamodel.rate_limiting_schema import RateLimitingSchema
-from knot_resolver.datamodel.templates import WORKER_CONFIG_TEMPLATE, LOADER_CONFIG_TEMPLATE
+from knot_resolver.datamodel.templates import LOADER_CONFIG_TEMPLATE, WORKER_CONFIG_TEMPLATE
 from knot_resolver.datamodel.types import EscapedStr, IntPositive, WritableDir
 from knot_resolver.datamodel.view_schema import ViewSchema
 from knot_resolver.utils.modeling import ConfigSchema
@@ -116,9 +118,9 @@ class KresConfig(ConfigSchema):
         version: int = 1
         nsid: Optional[EscapedStr] = None
         hostname: Optional[EscapedStr] = None
-        rundir: WritableDir = lazy_default(WritableDir, str(RUN_DIR))
+        rundir: WritableDir = lazy_default(WritableDir, str(KRES_RUN_DIR_DEFAULT))
         workers: Union[Literal["auto"], IntPositive] = IntPositive(1)
-        management: ManagementSchema = lazy_default(ManagementSchema, {"unix-socket": str(API_SOCK_FILE)})
+        management: ManagementSchema = lazy_default(ManagementSchema, {"unix-socket": str(KRES_API_SOCKET_FILE_DEFAULT)})
         options: OptionsSchema = OptionsSchema()
         network: NetworkSchema = NetworkSchema()
         views: Optional[List[ViewSchema]] = None
@@ -167,11 +169,11 @@ class KresConfig(ConfigSchema):
             "On this system, you cannot run more than one worker because "
             "SO_REUSEPORT (Linux) or SO_REUSEPORT_LB (FreeBSD) socket option is not supported."
         )
-        if not WORKERS_SUPPORT and (int(obj.workers) > 1):
+        if not SUPPORTS_WORKERS and (int(obj.workers) > 1):
             raise ValueError(no_workers_support_msg)
 
         if obj.workers == "auto":
-            if not WORKERS_SUPPORT:
+            if not SUPPORTS_WORKERS:
                 logger.info(
                     "Running on system without support for multiple workers,"
                     f"' workers' configuration automatically set to 1. {no_workers_support_msg}"
@@ -259,7 +261,7 @@ def get_rundir_without_validation(data: Dict[str, Any]) -> WritableDir:
     Attempts a dir validation to produce a good error message.
     Used for initial manager startup.
     """
-    return WritableDir(data["rundir"] if "rundir" in data else str(RUN_DIR), object_path="/rundir")
+    return WritableDir(data["rundir"] if "rundir" in data else str(KRES_RUN_DIR_DEFAULT), object_path="/rundir")
 
 
 def kres_config_json_schema() -> Dict[str, Any]:
@@ -274,9 +276,9 @@ def kres_config_json_schema() -> Dict[str, Any]:
     set_global_validation_context(Context(None, False))
 
     schema = KresConfig.json_schema(
-        schema_id=f"https://www.knot-resolver.cz/documentation/v{VERSION}/_static/config.schema.json",
+        schema_id=f"https://www.knot-resolver.cz/documentation/v{__version__}/_static/config.schema.json",
         title="Knot Resolver configuration JSON schema",
-        description=f"Version Knot Resolver {VERSION}",
+        description=f"Version Knot Resolver {__version__}",
     )
     # setting back to previous values
     set_global_validation_context(context)

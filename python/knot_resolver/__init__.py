@@ -1,3 +1,3 @@
-from .constants import VERSION
+from importlib.metadata import version
 
-__version__ = VERSION
+__version__ = version("knot-resolver")

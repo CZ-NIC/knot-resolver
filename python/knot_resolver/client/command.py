@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
-from knot_resolver.constants import API_SOCK_FILE
+from knot_resolver.constants import KRES_API_SOCKET_FILE_DEFAULT
 from knot_resolver.datamodel.types import IPAddressPort, WritableFilePath
 from knot_resolver.utils.modeling import try_to_parse
 from knot_resolver.utils.modeling.exceptions import DataValidationError
@@ -71,10 +71,10 @@ def get_socket(args: KresClientArgs) -> SocketDesc:
     sock = get_socket_from_config(args.config)
     if sock:
         return sock
-    encoded_socket = quote(str(API_SOCK_FILE), safe="")
+    encoded_socket = quote(str(KRES_API_SOCKET_FILE_DEFAULT), safe="")
     return SocketDesc(
         f"http+unix://{encoded_socket}",
-        f"default value '{API_SOCK_FILE}'",
+        f"default value '{KRES_API_SOCKET_FILE_DEFAULT}'",
     )
 
 

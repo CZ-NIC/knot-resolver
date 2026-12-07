@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from knot_resolver.client.args import KresClientArgs
 from knot_resolver.client.command import KresClientCommand
 from knot_resolver.client.completion import CompletionWords, comp_get_words
-from knot_resolver.constants import CONFIG_FILE
+from knot_resolver.constants import KRES_CONFIG_FILE_DEFAULT
 from knot_resolver.datamodel import KresConfig
 from knot_resolver.datamodel.globals import Context, reset_global_validation_context, set_global_validation_context
 from knot_resolver.utils.modeling import try_to_parse
@@ -37,7 +37,7 @@ def register_subparser(subparser: argparse._SubParsersAction[argparse.ArgumentPa
         "input_file",
         type=Path,
         nargs="*",
-        default=(CONFIG_FILE,),
+        default=(KRES_CONFIG_FILE_DEFAULT,),
         help="File or combination of files with the declarative configuration in YAML or JSON format.",
     )
     validate_parser.set_defaults(command=ValidateCommand, command_args=ValidateCommandArgs)

@@ -1,6 +1,6 @@
 from typing import Any, List, Literal, Optional, Union
 
-from knot_resolver.constants import WATCHDOG_LIB
+from knot_resolver.capabilities import HAS_WATCHDOG
 from knot_resolver.datamodel.types import (
     EscapedStr32B,
     Int0_512,
@@ -97,7 +97,7 @@ class TLSSchema(ConfigSchema):
 
     def _watchdog(self, obj: Raw) -> Any:
         if obj.watchdog == "auto":
-            return WATCHDOG_LIB
+            return HAS_WATCHDOG
         return obj.watchdog
 
     def _validate(self) -> None:
@@ -105,7 +105,7 @@ class TLSSchema(ConfigSchema):
             raise ValueError("'sticket_secret' and 'sticket_secret_file' are both defined, only one can be used")
         if bool(self.cert_file) != bool(self.key_file):
             raise ValueError("'cert-file' and 'key-file' must be configured together")
-        if self.cert_file and self.key_file and self.watchdog and not WATCHDOG_LIB:
+        if self.cert_file and self.key_file and self.watchdog and not HAS_WATCHDOG:
             raise ValueError(
                 "'watchdog' is enabled, but the required 'watchdog' dependency (optional) is not installed"
             )

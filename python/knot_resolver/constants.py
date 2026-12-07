@@ -1,49 +1,25 @@
-import importlib.util
-import platform
-import re
 import sysconfig
 from pathlib import Path
 
-VERSION = "6.5.1"
-USER = "knot-resolver"
-GROUP = "knot-resolver"
+# Service account
+KRES_USER = "knot-resolver"
+KRES_GROUP = "knot-resolver"
 
-# dirs paths
-RUN_DIR = Path("/run/knot-resolver")
-ETC_DIR = Path("/etc/knot-resolver")
-CACHE_DIR = Path("/var/cache/knot-resolver")
-SBIN_DIR = Path("/usr/sbin")
-PYBIN_DIR = Path(sysconfig.get_path("scripts"))
+# Default runtime directories
+KRES_RUN_DIR_DEFAULT = Path("/run/knot-resolver")
+KRES_ETC_DIR_DEFAULT = Path("/etc/knot-resolver")
+KRES_CACHE_DIR_DEFAULT = Path("/var/cache/knot-resolver")
 
-# files paths
-CONFIG_FILE = ETC_DIR / "config.yaml"
-API_SOCK_FILE = RUN_DIR / "kres-api.sock"
+# Default configuration and runtime files
+KRES_CONFIG_FILE_DEFAULT = KRES_ETC_DIR_DEFAULT / "config.yaml"
+KRES_API_SOCKET_FILE_DEFAULT = KRES_RUN_DIR_DEFAULT / "kres-api.sock"
 
-# executables paths
-DAEMON_EXECUTABLE = SBIN_DIR / "kresd"
-CACHE_GC_EXECUTABLE = SBIN_DIR / "kres-cache-gc"
-MANAGER_EXECUTABLE = PYBIN_DIR / "kres-manager"
+# Executable directories
+_SBIN_DIR = Path("/usr/sbin")
+_PYBIN_DIR = Path(sysconfig.get_path("scripts"))
 
-LINUX_SYS = platform.system() == "Linux"
-FREEBSD_SYS = platform.system() == "FreeBSD"
-
-WATCHDOG_LIB = bool(importlib.util.find_spec("watchdog"))
-PROMETHEUS_LIB = bool(importlib.util.find_spec("prometheus_client"))
-
-
-def _freebsd_workers_support() -> bool:
-    if FREEBSD_SYS:
-        release = platform.release()
-        match = re.match(r"(\d+)", release)
-        if match:
-            freebsd_min_version = 12
-            return int(match.group(1)) >= freebsd_min_version
-    return False
-
-
-# It is possible to configure multiple kresd workers on Linux systems due to the SO_REUSEPORT socket option.
-# FreeBSD version >=12 supports it specifically due to the additional SO_REUSEPORT_LB socket option.
-WORKERS_SUPPORT = LINUX_SYS or _freebsd_workers_support()
-
-# Systemd-like NOTIFY message is supported only on Linux systems
-NOTIFY_SUPPORT = LINUX_SYS
+# Executable paths
+KRES_MANAGER_EXECUTABLE = _PYBIN_DIR / "kres-manager"
+KRES_DAEMON_EXECUTABLE = _SBIN_DIR / "kresd"
+KRES_CACHE_GC_EXECUTABLE = _SBIN_DIR / "kres-cache-gc"
+KRES_CLIENT_EXECUTABLE = _PYBIN_DIR / "kresctl"

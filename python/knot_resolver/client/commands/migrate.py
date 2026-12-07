@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from knot_resolver import __version__
 from knot_resolver.client.args import KresClientArgs
 from knot_resolver.client.command import KresClientCommand
 from knot_resolver.client.completion import CompletionWords, comp_get_words
-from knot_resolver.constants import VERSION
 from knot_resolver.utils.modeling.exceptions import DataParsingError
 from knot_resolver.utils.modeling.parsing import DataFormat, try_to_parse
 
@@ -204,7 +204,7 @@ class MigrateCommand(KresClientCommand):
             with self._args.output_file.open("w") as f:
                 f.write(dumped)
         else:
-            print(f"\nNew migrated configuration (v{VERSION}):")
+            print(f"\nNew migrated configuration (v{__version__}):")
             print("---")
             print(dumped)
 

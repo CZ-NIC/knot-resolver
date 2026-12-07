@@ -2,7 +2,7 @@ import asyncio
 import logging
 from typing import Any, Dict, Generator, List, Optional, Tuple
 
-from knot_resolver.constants import PROMETHEUS_LIB
+from knot_resolver.capabilities import HAS_PROMETHEUS
 from knot_resolver.controller.subprocess import SubprocessID
 from knot_resolver.datamodel.config_schema import KresConfig
 from knot_resolver.manager.command_workers import get_workers_subprocesses_ids
@@ -13,7 +13,7 @@ from .collect import collect_kresd_workers_metrics
 
 logger = logging.getLogger(__name__)
 
-if PROMETHEUS_LIB:
+if HAS_PROMETHEUS:
     from prometheus_client import exposition
     from prometheus_client.bridge.graphite import GraphiteBridge
     from prometheus_client.core import (
@@ -455,7 +455,7 @@ if PROMETHEUS_LIB:
 
 async def init_prometheus(config_store: ConfigStore) -> None:
     """Initialize metrics collection. Must be called before any other function from this module."""
-    if PROMETHEUS_LIB:
+    if HAS_PROMETHEUS:
         # init and register metrics collector
         global _metrics_collector
         _metrics_collector = KresPrometheusMetricsCollector(config_store)
@@ -467,7 +467,7 @@ async def init_prometheus(config_store: ConfigStore) -> None:
 
 
 async def report_prometheus() -> Optional[bytes]:
-    if PROMETHEUS_LIB:
+    if HAS_PROMETHEUS:
         # manually trigger stat collection so that we do not have to wait for it
         if _metrics_collector is not None:
             await _metrics_collector.collect_kresd_stats()

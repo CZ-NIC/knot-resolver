@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 from typing import List, Optional
 
-from knot_resolver.constants import CACHE_DIR
+from knot_resolver.constants import KRES_CACHE_DIR_DEFAULT
 from knot_resolver.datamodel.templates import template_from_str
 from knot_resolver.datamodel.types import (
     DNSRecordTypeEnum,
@@ -140,7 +140,7 @@ class CacheSchema(ConfigSchema):
     prefetch: Refreshing frequently used records before their expiration.
     """
 
-    storage: WritableDir = lazy_default(WritableDir, str(CACHE_DIR))
+    storage: WritableDir = lazy_default(WritableDir, str(KRES_CACHE_DIR_DEFAULT))
     size_max: SizeUnit = SizeUnit("100M")
     garbage_collector: GarbageCollectorSchema = GarbageCollectorSchema()
     ttl_min: TimeUnit = TimeUnit("5s")

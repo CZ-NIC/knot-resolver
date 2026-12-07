@@ -6,7 +6,8 @@ import signal
 from pwd import getpwuid
 from typing import TYPE_CHECKING, Any
 
-from .constants import LINUX_SYS, USER, VERSION
+from . import __version__
+from .constants import KRES_USER
 from .controller import SupervisordController
 from .controller.exceptions import ControllerError
 from .datamodel.config_schema import KresConfig, get_rundir_without_validation
@@ -14,6 +15,7 @@ from .datamodel.globals import Context, set_global_validation_context
 from .exceptions import KresError
 from .logging import get_logger, reconfigure_logging
 from .manager.server import load_raw_config
+from .platform import IS_LINUX
 from .utils.modeling.parsing import data_combine
 
 if TYPE_CHECKING:
@@ -25,7 +27,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 
-if LINUX_SYS:
+if IS_LINUX:
     import ctypes
     import ctypes.util
 
@@ -79,7 +81,7 @@ if LINUX_SYS:
 
 
 async def start_resolver(args: KresArgs) -> int:
-    logger.notice(f"Starting Knot Resolver {VERSION}...")
+    logger.notice(f"Starting Knot Resolver {__version__}...")
 
     # Block signals during initialization
     blocked_signals = {signal.SIGHUP, signal.SIGINT, signal.SIGTERM}
@@ -91,10 +93,10 @@ async def start_resolver(args: KresArgs) -> int:
     try:
         # Check that we are running under the intended user
         current_user = getpwuid(os.getuid()).pw_name
-        if current_user != USER:
+        if current_user != KRES_USER:
             logger.warning(
                 "Knot Resolver does not run as the default '%s' user, but as '%s' instead. %s",
-                USER,
+                KRES_USER,
                 current_user,
                 warning_msg,
             )
@@ -147,7 +149,7 @@ async def start_resolver(args: KresArgs) -> int:
     groups = config.logging.groups
     reconfigure_logging(config, "launcher", bool(groups and "launcher" in groups))
 
-    if LINUX_SYS:
+    if IS_LINUX:
         # Disable Transparent Huge Pages on Linux for this process and all children.
         # THP causes large memory footprint in kresd processes (peaks and not returning memory).
         linux_disable_transparent_huge_pages()

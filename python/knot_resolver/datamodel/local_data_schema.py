@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Literal, Optional, Union
 
-from knot_resolver.constants import WATCHDOG_LIB
+from knot_resolver.capabilities import HAS_WATCHDOG
 from knot_resolver.datamodel.types import (
     DomainName,
     EscapedStr,
@@ -83,11 +83,11 @@ class RPZSchema(ConfigSchema):
 
     def _watchdog(self, obj: Raw) -> Any:
         if obj.watchdog == "auto":
-            return WATCHDOG_LIB
+            return HAS_WATCHDOG
         return obj.watchdog
 
     def _validate(self) -> None:
-        if self.watchdog and not WATCHDOG_LIB:
+        if self.watchdog and not HAS_WATCHDOG:
             raise ValueError(
                 "'watchdog' is enabled, but the required 'watchdog' dependency (optional) is not installed"
             )
