@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from knot_resolver.datamodel.types import IDPattern, Percent, ReadableFile
+from knot_resolver.datamodel.types import IDPattern, Int0_65535, Percent, ReadableFile
 from knot_resolver.utils.modeling import ConfigSchema
 
 
@@ -12,12 +12,14 @@ class DGAFilterSchema(ConfigSchema):
     enable: enable/disable this filtering
     file: path to the machine learning model to be used
     threshold: machine learning model inference threshold in percentage
+    ignore_len: ignore domains of this length and less
     tags: set of tags when to apply the filtering (same as in other local-data)
     """
 
     enable: bool = False
     file: Optional[ReadableFile] = None
     threshold: Percent = Percent(82)
+    ignore_len: Int0_65535 = Int0_65535(4)
     tags: Optional[List[IDPattern]] = None
 
     def _validate(self) -> None:

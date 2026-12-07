@@ -3,7 +3,7 @@
 {% from 'macros/common_macros.lua.j2' import string_table %}
 modules.load('dga_filter')
 ffi.cdef([[
-int dga_filter_setup(const char *model, kr_rule_tags_t tags, uint16_t threshold);
+int dga_filter_setup(const char *model, kr_rule_tags_t tags, uint16_t threshold, uint16_t ignore_len);
 int dga_filter_refresh_tags(kr_rule_tags_t tags);
 ]])
 
@@ -17,6 +17,7 @@ end
 assert(C.dga_filter_setup(
 	'{{ cfg.dga_filter.file }}',
 	{{ policy_get_tagset(cfg.dga_filter.tags) }},
-        {{ cfg.dga_filter.threshold}}
+	{{ cfg.dga_filter.threshold}},
+	{{ cfg.dga_filter.ignore_len}}
 ) == 0);
 {%- endif %}

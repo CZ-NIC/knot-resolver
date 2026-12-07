@@ -20,12 +20,12 @@
 #include "model_features.h"
 
 #define DGA_FAIL_PROB -1
-#define DGA_BYPASS_MIN_SLD_LEN 5
 
 struct {
 	bool model_loaded;
 	kr_rule_tags_t tags;
 	uint16_t threshold;
+	uint16_t ignore_len;
 } config = {0};
 
 bool load_attempted = false;
@@ -94,10 +94,11 @@ void free_model(void)
 }
 
 KR_EXPORT
-int dga_filter_setup(const char *model, kr_rule_tags_t tags, uint16_t threshold)
+int dga_filter_setup(const char *model, kr_rule_tags_t tags, uint16_t threshold, uint16_t ignore_len)
 {
 	config.tags = tags;
 	config.threshold = threshold;
+	config.ignore_len = ignore_len;
 
 	int ret;
 	load_model(model);
@@ -133,7 +134,7 @@ static bool ensure_loaded(void)
 		return false;
 
 	kr_log_warning(DGA, "DGA filter not initialized from Lua, using hardcoded default.\n");
-	int ret = dga_filter_setup("/home/dgad.dgamodel" , KR_RULE_TAGS_ALL, 31);// FIXME TMP
+	int ret = dga_filter_setup("/home/dgad.dgamodel" , KR_RULE_TAGS_ALL, 31, 4);// FIXME TMP
 	return ret == kr_ok();
 }
 
@@ -176,7 +177,7 @@ static void do_filter(kr_layer_t *ctx, knot_pkt_t *pkt)
 
 	char *label = get_label_before_suffix(qry->sname);
 	if (label) {
-		if (strlen(label) < DGA_BYPASS_MIN_SLD_LEN) {
+		if (strlen(label) <= config.ignore_len) {
 			dga_prob = 0.0f;
 		} else {
 			dga_prob = get_model_inference(label);
