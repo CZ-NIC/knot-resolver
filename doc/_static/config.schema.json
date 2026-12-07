@@ -1327,6 +1327,13 @@
                     "description": "machine learning model inference threshold in percentage",
                     "default": 82
                 },
+                "ignore-len": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 65535,
+                            "description": "ignore domains of this length and less",
+                            "default": 4
+                        },
                 "tags": {
                     "type": [
                         "array",
@@ -1344,6 +1351,7 @@
                 "enable": false,
                 "file": null,
                 "threshold": 82,
+                "ignore-len": 4,
                 "tags": null
             }
         },
