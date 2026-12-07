@@ -96,6 +96,7 @@ class KresConfig(ConfigSchema):
         hostname: Internal DNS resolver hostname. Default is machine hostname.
         rundir: Directory where the resolver can create files and which will be it's cwd.
         workers: The number of running kresd (Knot Resolver daemon) workers. If set to 'auto', it is equal to number of CPUs available.
+        workers_auto_max: The maximum number of kresd (Knot Resolver daemon) workers to start if 'workers' is set to 'auto'.
         management: Configuration of management HTTP API.
         options: Fine-tuning global parameters of DNS resolver operation.
         network: Network connections and protocols configuration.
@@ -118,6 +119,7 @@ class KresConfig(ConfigSchema):
         hostname: Optional[EscapedStr] = None
         rundir: WritableDir = lazy_default(WritableDir, str(RUN_DIR))
         workers: Union[Literal["auto"], IntPositive] = IntPositive(1)
+        workers_auto_max: Optional[IntPositive] = None
         management: ManagementSchema = lazy_default(ManagementSchema, {"unix-socket": str(API_SOCK_FILE)})
         options: OptionsSchema = OptionsSchema()
         network: NetworkSchema = NetworkSchema()
@@ -141,6 +143,7 @@ class KresConfig(ConfigSchema):
     hostname: EscapedStr
     rundir: WritableDir
     workers: IntPositive
+    workers_auto_max: Optional[IntPositive]
     management: ManagementSchema
     options: OptionsSchema
     network: NetworkSchema
@@ -180,6 +183,9 @@ class KresConfig(ConfigSchema):
 
             count = _cpu_count()
             if count:
+                # do not start more workers than allowed
+                if obj.workers_auto_max is not None:
+                    count = min(count, int(obj.workers_auto_max))
                 return IntPositive(count)
             raise ValueError(
                 "The number of available CPUs to automatically set the number of running 'kresd' workers could not be determined."

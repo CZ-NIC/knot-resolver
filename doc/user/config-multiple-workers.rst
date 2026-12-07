@@ -28,3 +28,11 @@ If there is a problem, configuration should not pass the validation process.
 .. code-block:: yaml
 
    workers: auto
+
+On machines with many CPU threads, one worker per thread might be more than needed, and every worker uses its own memory.
+The number of workers started automatically can be limited using ``workers-auto-max``.
+
+.. code-block:: yaml
+
+   workers: auto
+   workers-auto-max: 8
