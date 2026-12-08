@@ -38,6 +38,7 @@ local function test_priming_waits_until_ns_ttl_expires()
 
 		for _, ttl in ipairs({0, 1}) do
 			local scheduled = {}
+			local address_rrsets = {}
 			event.after = function(delay, callback)
 				scheduled[#scheduled + 1] = { delay = delay, callback = callback }
 				return #scheduled
@@ -46,7 +47,7 @@ local function test_priming_waits_until_ns_ttl_expires()
 				-- The test owns these synthetic event IDs.
 			end
 
-			resolve = function(name, qtype, _, _, callback)
+			resolve = function(name, qtype, _qclass, _opts, callback)
 				if name == "." then
 					local ns_rr = {
 						type = kres.type.NS,
@@ -67,6 +68,7 @@ local function test_priming_waits_until_ns_ttl_expires()
 					or kres.str2ip("2001:503:ba3e::2:30")
 				local rrset = kres.rrset(todname(name), qtype, kres.class.IN, 60)
 				assert(rrset:add_rdata(address, #address))
+				address_rrsets[#address_rrsets + 1] = rrset
 				callback(make_packet({ rrset }), {})
 			end
 
