@@ -504,7 +504,7 @@ static void mp_free_reusable_chunk(struct mempool_chunk *chunk, uint32_t now)
 	}
 }
 
-void *mp_alloc_rawmem(size_t *size)
+void *mp_rawmem_alloc(size_t *size)
 {
 	struct mempool_chunk *chunk = mp_new_reusable_chunk(0, *size, 0);
 	*size = chunk->size + MP_CHUNK_TAIL;
@@ -513,12 +513,25 @@ void *mp_alloc_rawmem(size_t *size)
 	return mem;
 }
 
-void mp_free_rawmem(void *mem, size_t size)
+void mp_rawmem_free(void *mem, size_t size)
 {
 	struct mempool_chunk *chunk = mem + size - MP_CHUNK_TAIL;
 	chunk->size = size - MP_CHUNK_TAIL;
 	const uint32_t now = get_stamp ? get_stamp() : 0;
 	mp_free_reusable_chunk(chunk, now);
+}
+
+size_t mp_rawmem_getsize(size_t size) {
+	uint32_t internal_size = MAX(size, MP_CHUNK_TAIL + 1) - MP_CHUNK_TAIL;
+	if (mp_get_reusable(&internal_size)) {
+		return internal_size + MP_CHUNK_TAIL;
+	} else {
+		return ALIGN_TO(size, CPU_PAGE_SIZE);
+	}
+}
+
+size_t mp_rawmem_max_reusable_size(void) {
+	return mp_reusable_ext_sizes[MP_REUSABLE_CNT - 1];
 }
 
 #ifdef MP_LOG_GLOBAL_STATS_PERIOD

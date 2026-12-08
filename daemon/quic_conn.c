@@ -757,7 +757,7 @@ int send_special(ngtcp2_version_cid *dec_cids, kr_quic_table_t *table,
 	struct wire_buf save_wb;
 	wire_buf_move(&save_wb, ctx->payload.wire_buf);
 	wire_buf_init(ctx->payload.wire_buf, NGTCP2_MAX_UDP_PAYLOAD_SIZE);
-	wire_buf_reserve(ctx->payload.wire_buf, NGTCP2_MAX_UDP_PAYLOAD_SIZE);
+	wire_buf_free_space_reserve(ctx->payload.wire_buf, NGTCP2_MAX_UDP_PAYLOAD_SIZE);
 
 	uint64_t now = quic_timestamp();
 
