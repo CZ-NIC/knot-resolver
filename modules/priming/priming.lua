@@ -64,13 +64,15 @@ local function address_callback(pkt, req)
 	internal.to_resolve = internal.to_resolve - 1
 	if internal.to_resolve == 0 then
 		if count_addresses(internal.nsset) == 0 then
-			log_info(ffi.C.LOG_GRP_PRIMING, "cannot resolve any root server address, \
+			log_info(ffi.C.LOG_GRP_PRIMING, "cannot resolve any root server address, \\
 				next priming query in %d seconds", priming.retry_time / sec)
 			internal.event = event.after(priming.retry_time, internal.prime)
 		else
 			publish_hints(internal.nsset)
 			log_info(ffi.C.LOG_GRP_PRIMING, "triggered priming query, next in %d seconds", internal.min_ttl)
-			internal.event = event.after(internal.min_ttl * sec, internal.prime)
+			-- Cache TTLs are whole seconds and a zero TTL is still served from cache.
+			-- Wait one extra second so the next priming query sees the NS RRset expired.
+			internal.event = event.after((internal.min_ttl + 1) * sec, internal.prime)
 		end
 	end
 end
