@@ -38,6 +38,7 @@ local function test_priming_waits_until_ns_ttl_expires()
 
 		for _, ttl in ipairs({0, 1}) do
 			local scheduled = {}
+			-- Keep RRsets alive because owner() returns pointers into their storage.
 			local address_rrsets = {}
 			event.after = function(delay, callback)
 				scheduled[#scheduled + 1] = { delay = delay, callback = callback }
