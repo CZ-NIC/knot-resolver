@@ -7,11 +7,6 @@ from pathlib import Path
 from knot_resolver import __version__
 from knot_resolver.constants import KRES_CONFIG_FILE_DEFAULT
 
-DEFAULT_DESCRIPTION = (
-    "Knot Resolver - A modern, high-performance, modular DNS resolver "
-    "with DNSSEC validation and advanced policy."
-)
-
 
 # TODO(amrazek): Use also dataclass(slots=True) once
 # the project raises its minimum Python version to 3.10+.
@@ -55,7 +50,7 @@ def create_parser(description: str) -> argparse.ArgumentParser:
     return parser
 
 
-def parse_args(description: str = DEFAULT_DESCRIPTION) -> KresArgs:
+def parse_args(description: str) -> KresArgs:
     parser = create_parser(description)
     args_ns = parser.parse_args()
 

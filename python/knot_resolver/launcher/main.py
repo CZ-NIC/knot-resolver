@@ -8,9 +8,14 @@ from knot_resolver.common.logging import start_logging
 
 from .launcher import start_resolver
 
+LAUNCHER_DESCRIPTION = (
+    "Knot Resolver - A modern, high-performance, modular DNS resolver "
+    "with DNSSEC validation and advanced policy."
+)
+
 
 def main() -> None:
-    args = parse_args()
+    args = parse_args(LAUNCHER_DESCRIPTION)
     start_logging(args, "launcher")
     exit_code = asyncio.run(start_resolver(args))
     sys.exit(exit_code)
