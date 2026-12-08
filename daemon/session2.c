@@ -377,7 +377,7 @@ void *protolayer_iter_data_get_current(struct protolayer_iter_ctx *ctx)
 
 size_t protolayer_sess_size_est(struct session2 *s)
 {
-	return s->session_size + s->wire_buf.cur_size;
+	return s->session_size + s->wire_buf.buf_size;
 }
 
 size_t protolayer_iter_size_est(struct protolayer_iter_ctx *ctx, bool incl_payload)

@@ -165,14 +165,27 @@ static inline size_t mp_total_size(struct mempool *pool)
  * so the whole block of external chunk's sizes may be used.
  **/
 KR_EXPORT
-void *mp_alloc_rawmem(size_t *size);
+void *mp_rawmem_alloc(size_t *size);
 
 /**
  * Return the raw memory block to be reused elsewhere.
  * Its real size from the mp_alloc_rawmem has to be passed here.
  */
 KR_EXPORT
-void mp_free_rawmem(void *mem, size_t size);
+void mp_rawmem_free(void *mem, size_t size);
+
+/**
+ * Return the size of the memory allocated by mp_rawmem_alloc with the same argument.
+ */
+KR_EXPORT
+size_t mp_rawmem_getsize(size_t size);
+
+/**
+ * Return the maximal memory size which will be backed by the reusable blocks;
+ * higher sizes will be rounded to pages and directly mmapped/munmapped.
+ */
+KR_EXPORT
+size_t mp_rawmem_max_reusable_size(void);
 
 /***
  * [[basic]]
