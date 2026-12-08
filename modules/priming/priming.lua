@@ -64,7 +64,7 @@ local function address_callback(pkt, req)
 	internal.to_resolve = internal.to_resolve - 1
 	if internal.to_resolve == 0 then
 		if count_addresses(internal.nsset) == 0 then
-			log_info(ffi.C.LOG_GRP_PRIMING, "cannot resolve any root server address, \\
+			log_info(ffi.C.LOG_GRP_PRIMING, "cannot resolve any root server address, \
 				next priming query in %d seconds", priming.retry_time / sec)
 			internal.event = event.after(priming.retry_time, internal.prime)
 		else
