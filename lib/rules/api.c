@@ -1456,9 +1456,10 @@ static int hexval(char c)
 {
 	if (c >= '0' && c <= '9')
 		return c - '0';
-	c = tolower((unsigned char)c);
 	if (c >= 'a' && c <= 'f')
 		return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
 	return -1;
 }
 
@@ -1478,7 +1479,7 @@ int kr_uuid_parse(const char *s, uint8_t out[KR_UUID_BYTES])
 		if (hi < 0 || lo < 0)
 			return -1;
 
-		out[j++] = (uint8_t)((hi << 4) | lo);
+		out[j++] = hi * 16 + lo;
 		i += 2;
 	}
 	return 0;
@@ -1524,6 +1525,8 @@ int kr_view_load_uuids(const char *path, const char *action)
 			break;
 		}
 		key = uuid_key_build(key_data, uuid);
+		// no use having multiple values currently; we might warn on redefinition, too.
+		ret = ruledb_op(remove, &key, 1);  kr_assert(ret == 0 || ret == 1);
 		ret = ruledb_op(write, &key, &val, 1);
 		if (ret)
 			break;
@@ -1613,8 +1616,7 @@ int kr_view_select_action(const struct kr_request *req, knot_db_val_t *selected)
 	if (!addr) return kr_error(ENOENT); // internal request; LATER: act somehow?
 
 	uint8_t uuid[KR_UUID_BYTES];
-	const bool has_uuid = req_proto(req) == KR_PROTO_DOH
-		&& req->qsource.user_key
+	const bool has_uuid = req->qsource.user_key
 		&& kr_uuid_parse(req->qsource.user_key, uuid) == 0;
 	int ret = kr_view_uuid_select_action(has_uuid ? uuid : NULL, selected);
 	if (ret != kr_error(ENOENT))
