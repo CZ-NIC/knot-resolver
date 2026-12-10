@@ -346,6 +346,16 @@ if PROMETHEUS_LIB:
             self._skip_immediate_collection: bool = False
 
         def collect(self) -> Generator[Metric, None, None]:
+            families: Dict[str, Metric] = {}
+            for metric in self._collect_per_worker():
+                if metric.name in families:
+                    families[metric.name].samples.extend(metric.samples)
+                else:
+                    families[metric.name] = metric
+
+            yield from families.values()
+
+        def _collect_per_worker(self) -> Generator[Metric, None, None]:
             # schedule new stats collection
             self._trigger_stats_collection()
 
