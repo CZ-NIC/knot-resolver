@@ -898,13 +898,13 @@ pkg:ubuntu-22.04:
   <<: *enable_repo_build
   image: $CI_REGISTRY/packaging/apkg/full/ubuntu-22.04
 
-pkg:fedora-43:
-  <<: *pkg_test
-  image: $CI_REGISTRY/packaging/apkg/full/fedora-43
-
 pkg:fedora-44:
   <<: *pkg_test
   image: $CI_REGISTRY/packaging/apkg/full/fedora-44
+  
+pkg:fedora-45:
+  <<: *pkg_test
+  image: $CI_REGISTRY/packaging/apkg/full/fedora-45
 
 pkg:fedora-rawhide:
   <<: *pkg_test
