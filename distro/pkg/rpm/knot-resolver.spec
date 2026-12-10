@@ -45,9 +45,9 @@ BuildRequires:  meson
 BuildRequires:  pkgconfig(cmocka)
 BuildRequires:  pkgconfig(gnutls)
 BuildRequires:  pkgconfig(libedit)
-BuildRequires: pkgconfig(libknot) >= 3.1
-BuildRequires: (pkgconfig(libdnssec) >= 3.1 or pkgconfig(libknot) >= 3.6)
-BuildRequires:  pkgconfig(libzscanner) >= 3.1
+BuildRequires:  pkgconfig(libknot) >= 3.5
+BuildRequires: (pkgconfig(libdnssec) >= 3.3 or pkgconfig(libknot) >= 3.6)
+BuildRequires:  pkgconfig(libzscanner) >= 3.3
 BuildRequires:  pkgconfig(libnghttp2)
 BuildRequires:  pkgconfig(libsystemd)
 BuildRequires:  pkgconfig(libcap-ng)

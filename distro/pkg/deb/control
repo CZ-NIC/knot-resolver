@@ -8,7 +8,7 @@ Build-Depends:
  libedit-dev,
  libfstrm-dev,
  libgnutls28-dev,
- libknot-dev (>= 3.0.2),
+ libknot-dev (>= 3.5),
  liblmdb-dev,
  libluajit-5.1-dev,
  libnghttp2-dev,

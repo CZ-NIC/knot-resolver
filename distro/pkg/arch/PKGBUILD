@@ -12,7 +12,7 @@ license=('GPL3')
 depends=(
     'dnssec-anchors'
     'gnutls'
-    'knot'
+    'knot>=3.5'
     'libedit'
     'libuv'
     'lmdb'
