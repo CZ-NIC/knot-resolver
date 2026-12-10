@@ -13,7 +13,7 @@ depends=(
     dnssec-anchors
     gnutls
     jemalloc
-    knot
+    'knot>=3.5'
     libcap-ng
     libnghttp2
     libuv
