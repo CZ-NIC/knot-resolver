@@ -905,6 +905,15 @@ static int cdb_read_leq(kr_cdb_pt db, struct kr_cdb_stats *stats,
 	MDB_val val2_m = { 0, NULL };
 	stats->read_leq++;
 	ret = mdb_cursor_get(curs, &key2_m, &val2_m, MDB_SET_RANGE);
+	if (ret == MDB_NOTFOUND) {
+		/* All keys in the DB are smaller than key,
+		 * so the last one is the answer (if the DB isn't empty). */
+		stats->read_leq++;
+		ret = mdb_cursor_get(curs, &key2_m, &val2_m, MDB_LAST);
+		if (ret) goto failure;
+		ret = 1;
+		goto success;
+	}
 	if (ret) goto failure;
 	/* test for equality //:unlikely */
 	if (key2_m.mv_size == key->len
