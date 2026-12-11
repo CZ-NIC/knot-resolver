@@ -10,7 +10,7 @@ from knot_resolver.constants import KRES_CACHE_GC_EXECUTABLE, KRES_DAEMON_EXECUT
 from knot_resolver.datamodel.config_schema import workers_max_count
 
 if TYPE_CHECKING:
-    from knot_resolver.args import KresArgs
+    from knot_resolver.common.args import KresArgs
     from knot_resolver.datamodel import KresConfig
     from knot_resolver.datamodel.logging_schema import LogLevelEnum, LogTargetEnum
 

@@ -5,13 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from knot_resolver import __version__
-
-from .constants import KRES_CONFIG_FILE_DEFAULT
-
-DEFAULT_DESCRIPTION = (
-    "Knot Resolver - A modern, high-performance, modular DNS resolver "
-    "with DNSSEC validation and advanced policy."
-)
+from knot_resolver.constants import KRES_CONFIG_FILE_DEFAULT
 
 
 # TODO(amrazek): Use also dataclass(slots=True) once
@@ -56,7 +50,7 @@ def create_parser(description: str) -> argparse.ArgumentParser:
     return parser
 
 
-def parse_args(description: str = DEFAULT_DESCRIPTION) -> KresArgs:
+def parse_args(description: str) -> KresArgs:
     parser = create_parser(description)
     args_ns = parser.parse_args()
 

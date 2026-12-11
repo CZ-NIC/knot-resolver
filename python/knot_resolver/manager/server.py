@@ -18,7 +18,8 @@ from aiohttp.web_app import Application
 from aiohttp.web_response import json_response
 from aiohttp.web_runner import AppRunner, TCPSite, UnixSite
 
-from knot_resolver.args import KresArgs
+from knot_resolver.common.args import KresArgs
+from knot_resolver.common.logging import reconfigure_logging
 from knot_resolver.controller import SupervisordController
 from knot_resolver.controller.notify.notify_socket import send_notify_socket_message
 from knot_resolver.controller.subprocess import SubprocessType
@@ -27,7 +28,6 @@ from knot_resolver.datamodel.cache_schema import CacheClearRPCSchema
 from knot_resolver.datamodel.config_schema import KresConfig
 from knot_resolver.datamodel.globals import Context, set_global_validation_context
 from knot_resolver.exceptions import KresError
-from knot_resolver.logging import reconfigure_logging
 from knot_resolver.manager import files, metrics
 from knot_resolver.manager.config_store import only_on_real_changes_update
 from knot_resolver.utils.async_utils import readfile

@@ -42,7 +42,7 @@ echo
 echo ----------------------
 echo Starting Knot Resolver
 echo ----------------------
-python3 -m knot_resolver \
+python3 -m knot_resolver.launcher \
     --logtarget stdout \
     --loglevel debug \
     --config "$KRES_DEV_CONFIG_FILE" \
