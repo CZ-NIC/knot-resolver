@@ -37,7 +37,7 @@ BuildRequires:  gcc-c++
 BuildRequires:  meson
 BuildRequires:  pkgconfig(cmocka)
 BuildRequires:  pkgconfig(gnutls)
-BuildRequires: pkgconfig(libknot) >= 3.3
+BuildRequires: pkgconfig(libknot) >= 3.5
 BuildRequires: (pkgconfig(libdnssec) >= 3.3 or pkgconfig(libknot) >= 3.6)
 BuildRequires:  pkgconfig(libzscanner) >= 3.3
 BuildRequires:  pkgconfig(libnghttp2)
