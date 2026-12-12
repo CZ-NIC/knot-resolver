@@ -70,7 +70,9 @@ local function address_callback(pkt, req)
 		else
 			publish_hints(internal.nsset)
 			log_info(ffi.C.LOG_GRP_PRIMING, "triggered priming query, next in %d seconds", internal.min_ttl)
-			internal.event = event.after(internal.min_ttl * sec, internal.prime)
+			-- Cache TTLs are whole seconds and a zero TTL is still served from cache.
+			-- Wait one extra second so the next priming query sees the NS RRset expired.
+			internal.event = event.after((internal.min_ttl + 1) * sec, internal.prime)
 		end
 	end
 end
