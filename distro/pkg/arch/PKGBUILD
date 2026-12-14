@@ -66,10 +66,10 @@ build() {
 
     arch-meson \
         "${srcdir}/${pkgname}-${pkgver}" \
-        build \
+        meson_build \
         "${meson_options[@]}"
 
-    meson compile -C build
+    meson compile -C meson_build
 
     # Build the Python wheel
     python -m build \
@@ -79,11 +79,11 @@ build() {
 }
 
 check() {
-    meson test -C build --print-errorlogs
+    meson test -C meson_build --print-errorlogs
 }
 
 package() {
-    meson install -C build --destdir "${pkgdir}"
+    meson install -C meson_build --destdir "${pkgdir}"
 
     # Install the Python wheel
     python -m installer \
