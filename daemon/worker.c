@@ -2347,7 +2347,17 @@ struct sized_iovs {
 static enum protolayer_iter_cb_result pl_dns_stream_wrap(
 		void *sess_data, void *iter_data, struct protolayer_iter_ctx *ctx)
 {
-	if (ctx->payload.type == PROTOLAYER_PAYLOAD_BUFFER) {
+	if (ctx->payload.type == PROTOLAYER_PAYLOAD_WIRE_BUF) {
+		struct wire_buf *wb = ctx->payload.wire_buf;
+		size_t len = wire_buf_data_length(wb);
+		if (kr_fails_assert(len <= UINT16_MAX))
+			return protolayer_break(ctx, kr_error(EMSGSIZE));
+
+		kr_assert(wire_buf_free_space_length_before(wb) >= 2);
+		knot_wire_write_u16((uint8_t *)wire_buf_consume_before(wb, 2), len);
+
+		return protolayer_continue(ctx);
+	} else if (ctx->payload.type == PROTOLAYER_PAYLOAD_BUFFER) {
 		if (kr_fails_assert(ctx->payload.buffer.len <= UINT16_MAX))
 			return protolayer_break(ctx, kr_error(EMSGSIZE));
 
