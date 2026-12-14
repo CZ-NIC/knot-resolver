@@ -377,12 +377,6 @@ static int http_send_response_rst_stream(struct pl_http_sess_data *ctx, int32_t 
 	return ret;
 }
 
-static void callback_finished_free_baton(int status, struct session2 *session,
-                                         const struct comm_info *comm, void *baton)
-{
-	free(baton);
-}
-
 /*
  * Write HTTP/2 protocol data to underlying transport layer.
  */
@@ -390,23 +384,14 @@ static ssize_t send_callback(nghttp2_session *h2, const uint8_t *data, size_t le
 			     int flags, void *user_data)
 {
 	struct pl_http_sess_data *http = user_data;
-	struct http_send_ctx *send_ctx = malloc(offsetof(struct http_send_ctx, data) + length);
-	kr_require(send_ctx);
-	send_ctx->sess_data = http;
-	memcpy(send_ctx->data, data, length);
 
-	kr_log_debug(DOH, "[%p] send_callback: %p\n", (void *)h2, (void *)send_ctx->data);
+	kr_log_debug(DOH, "[%p] send_callback: %p\n", (void *)h2, (void *)data);
 	session2_wrap_after(http->h.session, PROTOLAYER_TYPE_HTTP,
-			protolayer_payload_buffer(send_ctx->data, length, false),
-			NULL, callback_finished_free_baton, send_ctx);
+			protolayer_payload_buffer((void *)data, length, true),
+			NULL, NULL, NULL);
 
 	return length;
 }
-
-struct http_send_data_ctx {
-	uint8_t padlen;
-	struct iovec iov[];
-};
 
 static int send_data_callback(nghttp2_session *h2, nghttp2_frame *frame, const uint8_t *framehd,
 			      size_t length, nghttp2_data_source *source, void *user_data)
@@ -419,7 +404,41 @@ static int send_data_callback(nghttp2_session *h2, nghttp2_frame *frame, const u
 	struct protolayer_iter_ctx *ctx = source->ptr;
 	struct protolayer_payload *pld = &ctx->payload;
 
-	bool short_lived = pld->short_lived;
+	if ((pld->type == PROTOLAYER_PAYLOAD_WIRE_BUF) &&
+			(wire_buf_data_length(pld->wire_buf) <= length) &&
+			(wire_buf_free_space_length_before(pld->wire_buf) >= HTTP_FRAME_HDLEN + HTTP_FRAME_PADLEN)) {
+		/* This is the usual case; we take the wire_buf over and write header and padding there. */
+
+		struct wire_buf *wb = pld->wire_buf;
+
+		if (has_padding) {
+			wire_buf_consume_before(wb, HTTP_FRAME_PADLEN)[0] = padlen;
+		}
+
+		char *dst = wire_buf_consume_before(wb, HTTP_FRAME_HDLEN);
+		memcpy(dst, framehd, HTTP_FRAME_HDLEN);
+		wb->reserve_before = 0;  // no other prepending is needed in lower layers
+
+		if (has_padding) {
+			int ret = wire_buf_free_space_reserve(wb, padlen - 1);
+			kr_assert(ret == 0);
+			dst = wire_buf_free_space(wb);
+			memset(dst, '\0', padlen - 1);
+			wire_buf_consume(wb, padlen - 1);
+		}
+
+		int ret = session2_wrap_after(http->h.session, PROTOLAYER_TYPE_HTTP,
+				protolayer_payload_wire_buf(wb, true),
+				NULL, NULL, NULL);
+		wire_buf_reset(wb);
+
+		if (ret < 0)
+			return ret;
+		return 0;
+	}
+
+	/* We can get here if nghttp2 wants to use only a part of a short_lived WIRE_BUF;
+	 * IOVEC is currently not used in upper layer, BUFFER likely also not in this case. */
 	struct iovec bufiov;
 	struct iovec *dataiov;
 	int dataiovcnt;
@@ -447,10 +466,6 @@ static int send_data_callback(nghttp2_session *h2, nghttp2_frame *frame, const u
 		};
 		dataiov = &bufiov;
 		dataiovcnt = 1;
-
-		/* We call trim/reset on the wire_buf after submitting iovec,
-		 * but wire_buf is currently not used here anyway. */
-		short_lived = true;
 	} else if (pld->type == PROTOLAYER_PAYLOAD_IOVEC) {
 		if (pld->iovec.cnt <= 0)
 			return NGHTTP2_ERR_PAUSE;
@@ -474,18 +489,14 @@ static int send_data_callback(nghttp2_session *h2, nghttp2_frame *frame, const u
 	}
 
 	int iovcnt = 1 + dataiovcnt + (2 * has_padding);
-	struct http_send_data_ctx *sdctx = malloc(offsetof(struct http_send_data_ctx, iov)
-						+ sizeof(struct iovec[iovcnt]));
-	sdctx->padlen = padlen;
-
-	struct iovec *dest_iov = sdctx->iov;
+	struct iovec dest_iov[iovcnt];
 	static const uint8_t padding[UINT8_MAX];
 
 	int cur = 0;
 	dest_iov[cur++] = (struct iovec){ (void *)framehd, HTTP_FRAME_HDLEN };
 
 	if (has_padding)
-		dest_iov[cur++] = (struct iovec){ &sdctx->padlen, HTTP_FRAME_PADLEN };
+		dest_iov[cur++] = (struct iovec){ &padlen, HTTP_FRAME_PADLEN };
 
 	if (adapt_iovs) {
 		while (pld->iovec.cnt && length > 0) {
@@ -514,14 +525,11 @@ static int send_data_callback(nghttp2_session *h2, nghttp2_frame *frame, const u
 
 	kr_assert(cur == iovcnt);
 	int ret = session2_wrap_after(http->h.session, PROTOLAYER_TYPE_HTTP,
-			protolayer_payload_iovec(dest_iov, cur, short_lived),
-			NULL, callback_finished_free_baton, sdctx);
+			protolayer_payload_iovec(dest_iov, cur, true),
+			NULL, NULL, NULL);
 
 	if (pld->type == PROTOLAYER_PAYLOAD_WIRE_BUF) {
 		wire_buf_trim(pld->wire_buf, dataiov->iov_len);
-		if (wire_buf_data_length(pld->wire_buf) == 0) {
-			wire_buf_reset(pld->wire_buf);
-		}
 	}
 
 	if (ret < 0)
