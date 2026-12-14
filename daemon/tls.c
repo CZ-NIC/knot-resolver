@@ -190,22 +190,15 @@ static ssize_t kres_gnutls_pull(gnutls_transport_ptr_t h, void *buf, size_t len)
 	return transfer;
 }
 
-struct kres_gnutls_push_ctx {
-	struct pl_tls_sess_data *sess_data;
-	struct iovec iov[];
-};
-
 static void kres_gnutls_push_finished(int status, struct session2 *session,
                                       const struct comm_info *comm, void *baton)
 {
-	struct kres_gnutls_push_ctx *push_ctx = baton;
-	struct pl_tls_sess_data *tls = push_ctx->sess_data;
+	struct pl_tls_sess_data *tls = baton;
 	while (queue_len(tls->wrap_queue)) {
 		struct protolayer_iter_ctx *ctx = queue_head(tls->wrap_queue);
 		protolayer_break(ctx, kr_ok());
 		queue_pop(tls->wrap_queue);
 	}
-	free(push_ctx);
 }
 
 static ssize_t kres_gnutls_vec_push(gnutls_transport_ptr_t h, const giovec_t * iov, int iovcnt)
@@ -229,15 +222,9 @@ static ssize_t kres_gnutls_vec_push(gnutls_transport_ptr_t h, const giovec_t * i
 	for (int i = 0; i < iovcnt; i++)
 		total_len += iov[i].iov_len;
 
-	struct kres_gnutls_push_ctx *push_ctx =
-		malloc(sizeof(*push_ctx) + sizeof(struct iovec[iovcnt]));
-	kr_require(push_ctx);
-	push_ctx->sess_data = tls;
-	memcpy(push_ctx->iov, iov, sizeof(struct iovec[iovcnt]));
-
 	session2_wrap_after(tls->h.session, PROTOLAYER_TYPE_TLS,
-			protolayer_payload_iovec(push_ctx->iov, iovcnt, true),
-			NULL, kres_gnutls_push_finished, push_ctx);
+			protolayer_payload_iovec((giovec_t *)iov, iovcnt, true),
+			NULL, kres_gnutls_push_finished, tls);
 
 	return total_len;
 }
