@@ -501,15 +501,15 @@ static void protolayer_payload_ensure_long_lived(struct protolayer_iter_ctx *ctx
 	if (!ctx->payload.short_lived)
 		return;
 
-	size_t buf_len = protolayer_payload_size(&ctx->payload);
-	if (kr_fails_assert(buf_len))
-		return;
-
 	if (ctx->payload.type == PROTOLAYER_PAYLOAD_WIRE_BUF) {
 		wire_buf_move(&ctx->wb, ctx->payload.wire_buf);
 		ctx->payload.wire_buf = &ctx->wb;
 		return;
 	}
+
+	size_t buf_len = protolayer_payload_size(&ctx->payload);
+	if (kr_fails_assert(buf_len))
+		return;
 
 	void *buf = mm_alloc(&ctx->pool, buf_len);
 	kr_require(buf);

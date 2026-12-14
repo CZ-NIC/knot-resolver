@@ -54,6 +54,9 @@
 struct request_ctx
 {
 	struct kr_request req;
+	/** Wire buffer for allocating memory for req.answer->wire.
+	 * The memory can later be moved outside request_ctx to get independent lifespan. */
+	struct wire_buf answer_wb;
 
 	struct qr_task *task;
 	struct {
@@ -229,8 +232,23 @@ static int subreq_key(char *dst, knot_pkt_t *pkt)
 			knot_pkt_qtype(pkt), knot_pkt_qtype(pkt));
 }
 
+static uint8_t *alloc_wire_cb_wb(struct kr_request *req, uint16_t *maxlen)
+{
+	if (kr_fails_assert(maxlen))
+		return NULL;
+	struct request_ctx *ctx = (struct request_ctx *)req;
+
+	// Reserve all the memory and keep the write session open;
+	// we call wire_buf_consume just before wrapping the answer
+	// to avoid bothering with reserving inside kreslib -- it can be improved later.
+	ctx->answer_wb.reserve_before = 64,  // one cache-line for prepending headers in lower layers
+	ctx->answer_wb.max_size       = 64 + *maxlen,
+	wire_buf_free_space_reserve(&ctx->answer_wb, *maxlen);
+	return wire_buf_data(&ctx->answer_wb);
+}
+
 #if ENABLE_XDP
-static uint8_t *alloc_wire_cb(struct kr_request *req, uint16_t *maxlen)
+static uint8_t *alloc_wire_cb_xdp(struct kr_request *req, uint16_t *maxlen)
 {
 	if (kr_fails_assert(maxlen))
 		return NULL;
@@ -252,9 +270,9 @@ static uint8_t *alloc_wire_cb(struct kr_request *req, uint16_t *maxlen)
 	return out.payload.iov_base;
 }
 
-static void free_wire(const struct request_ctx *ctx)
+static void free_wire_xdp(const struct request_ctx *ctx)
 {
-	if (kr_fails_assert(ctx->req.alloc_wire_cb == alloc_wire_cb))
+	if (kr_fails_assert(ctx->req.alloc_wire_cb == alloc_wire_cb_xdp))
 		return;
 	knot_pkt_t *ans = ctx->req.answer;
 	if (unlikely(ans == NULL)) /* dropped */
@@ -263,7 +281,7 @@ static void free_wire(const struct request_ctx *ctx)
 		return;
 	if (!ctx->source.session)
 		return;
-	/* We know it's an AF_XDP socket; otherwise alloc_wire_cb isn't assigned. */
+	/* We know it's an AF_XDP socket; otherwise alloc_wire_cb_xdp isn't assigned. */
 	uv_handle_t *handle = session2_get_handle(ctx->source.session);
 	if (!handle || kr_fails_assert(handle->type == UV_POLL))
 		return;
@@ -329,12 +347,14 @@ static struct request_ctx *request_create(struct session2 *session,
 		}
 		memcpy(ctx->source.eth_to,   comm->eth_to,   sizeof(ctx->source.eth_to));
 		memcpy(ctx->source.eth_from, comm->eth_from, sizeof(ctx->source.eth_from));
-		ctx->req.alloc_wire_cb = alloc_wire_cb;
+		ctx->req.alloc_wire_cb = alloc_wire_cb_xdp;
 	#else
 		kr_assert(!EINVAL);
 		mp_delete(pool.ctx);
 		return NULL;
 	#endif
+	} else {
+		ctx->req.alloc_wire_cb = alloc_wire_cb_wb;
 	}
 
 	struct kr_request *req = &ctx->req;
@@ -443,13 +463,16 @@ static void request_free(struct request_ctx *ctx)
 	}
 	array_clear(ctx->req.qsource.headers);
 
-	/* Make sure to free XDP buffer in case it wasn't sent. */
-	if (ctx->req.alloc_wire_cb) {
+	if (ctx->req.alloc_wire_cb && (ctx->req.alloc_wire_cb != alloc_wire_cb_wb)) {
+		/* Make sure to free XDP buffer in case it wasn't sent. */
 	#if ENABLE_XDP
-		free_wire(ctx);
+		free_wire_xdp(ctx);
 	#else
 		kr_assert(!EINVAL);
 	#endif
+	} else {
+		/* Release wire_buf memory if it was used but not moved away. */
+		wire_buf_reset(&ctx->answer_wb);
 	}
 	/* Return mempool to ring or free it if it's full */
 	mp_delete(ctx->req.pool.ctx);
@@ -664,10 +687,21 @@ static int qr_task_send(struct qr_task *task, struct session2 *session,
 
 	/* Pending '_finished' callback on current task */
 	qr_task_ref(task);
-	struct protolayer_payload payload = protolayer_payload_buffer(
-			(char *)pkt->wire, pkt->size, false);
-	payload.ttl = packet_ttl(pkt);
-	ret = session2_wrap(session, payload, comm, &task->ctx->req, qr_task_wrap_finished, task);
+	struct wire_buf *wb = &task->ctx->answer_wb;
+	if (pkt->wire && (wire_buf_data(wb) == pkt->wire)) {
+		/* Non-XDP answers to clients. */
+		wire_buf_consume(wb, pkt->size);
+		struct protolayer_payload payload = protolayer_payload_wire_buf(wb, true);
+		payload.ttl = packet_ttl(pkt);
+		ret = session2_wrap(session, payload, comm, &task->ctx->req, qr_task_wrap_finished, task);
+		wire_buf_reset(wb);
+	} else {
+		/* Outgoing queries or XDP answers. */
+		struct protolayer_payload payload = protolayer_payload_buffer(
+				(char *)pkt->wire, pkt->size, false);
+		payload.ttl = packet_ttl(pkt);
+		ret = session2_wrap(session, payload, comm, &task->ctx->req, qr_task_wrap_finished, task);
+	}
 
 	if (ret >= 0) {
 		session2_touch(session);
@@ -2313,7 +2347,17 @@ struct sized_iovs {
 static enum protolayer_iter_cb_result pl_dns_stream_wrap(
 		void *sess_data, void *iter_data, struct protolayer_iter_ctx *ctx)
 {
-	if (ctx->payload.type == PROTOLAYER_PAYLOAD_BUFFER) {
+	if (ctx->payload.type == PROTOLAYER_PAYLOAD_WIRE_BUF) {
+		struct wire_buf *wb = ctx->payload.wire_buf;
+		size_t len = wire_buf_data_length(wb);
+		if (kr_fails_assert(len <= UINT16_MAX))
+			return protolayer_break(ctx, kr_error(EMSGSIZE));
+
+		kr_assert(wire_buf_free_space_length_before(wb) >= 2);
+		knot_wire_write_u16((uint8_t *)wire_buf_consume_before(wb, 2), len);
+
+		return protolayer_continue(ctx);
+	} else if (ctx->payload.type == PROTOLAYER_PAYLOAD_BUFFER) {
 		if (kr_fails_assert(ctx->payload.buffer.len <= UINT16_MAX))
 			return protolayer_break(ctx, kr_error(EMSGSIZE));
 

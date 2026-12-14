@@ -637,6 +637,15 @@ struct network {
 	uint16_t min_udp_source_port;
 	struct net_quic_params *quic_params;
 };
+struct wire_buf {
+	char *buf;
+	size_t buf_size;
+	size_t start;
+	size_t end;
+	size_t max_size;
+	size_t min_size;
+	size_t reserve_before;
+};
 struct args *the_args;
 struct endpoint {
 	void *handle;
@@ -649,6 +658,7 @@ struct endpoint {
 };
 struct request_ctx {
 	struct kr_request req;
+	struct wire_buf answer_wb;
 	struct qr_task *task;
 	/* beware: hidden stub, to avoid hardcoding sockaddr lengths */
 };
