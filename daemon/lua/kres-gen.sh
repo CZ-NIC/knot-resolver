@@ -348,6 +348,7 @@ ${CDEFS} ${KRESD} types <<-EOF
 	typedef tls_client_params_t
 	struct net_tcp_param
 	struct network
+	struct wire_buf
 EOF
 echo "struct args *the_args;"
 
