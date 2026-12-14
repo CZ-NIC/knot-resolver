@@ -13,7 +13,7 @@
  * dynamically maintains their size and releases them when unneeded.
  * The buffer is divided into a valid data area and a free space around it;
  * reading the data or writing around them moves the boundaries;
- * the underlying memory is allocated iff any valid data are present.
+ * the underlying memory is allocated iff any valid data are present (or shortly between _reserve and _consume).
  * It is not circular; its use for streams assumes periodically having read all the data
  * or moving the (small) rest of them to the beginning.
  *
