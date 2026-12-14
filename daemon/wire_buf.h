@@ -32,6 +32,9 @@
  *       so that besides gradually appending data
  *       headers of layers can be prepended in the reserved space.
  *
+ * To transfer data ownership the whole underlying memory can be moved to another wire buffer,
+ * which is semantically equivalent to copying them there and trimming them off in the source buffer.
+ *
  * Only single-threaded use is assumed. */
 
 
