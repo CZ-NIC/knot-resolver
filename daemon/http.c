@@ -387,7 +387,7 @@ static ssize_t send_callback(nghttp2_session *h2, const uint8_t *data, size_t le
 
 	kr_log_debug(DOH, "[%p] send_callback: %p\n", (void *)h2, (void *)data);
 	session2_wrap_after(http->h.session, PROTOLAYER_TYPE_HTTP,
-			protolayer_payload_buffer(data, length, true),
+			protolayer_payload_buffer((void *)data, length, true),
 			NULL, NULL, NULL);
 
 	return length;
