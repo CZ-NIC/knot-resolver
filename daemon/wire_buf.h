@@ -32,6 +32,11 @@
  *       so that besides gradually appending data
  *       headers of layers can be prepended in the reserved space.
  *
+ * To transfer data ownership the whole underlying memory can be moved to another wire buffer,
+ * which is semantically equivalent to copying them there and trimming them off in the source buffer.
+ * Use wire buffer as short_lived payload for non-stream data and reset it immediately afterwards
+ * to release unused data which were not moved elsewhere.
+ *
  * Only single-threaded use is assumed. */
 
 
