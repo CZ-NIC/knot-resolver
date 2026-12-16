@@ -287,6 +287,10 @@ int kr_uuid_parse(const char *s, uint8_t out[KR_UUID_BYTES]);
 /* Load worker-wide uuids file
  *
  * DoH clients presenting an UUID from this file will get allowed.
+ *
+ * LATER(optim.): if lots of ruledb space gets consumed,
+ *   we can encode the typical use cases more efficiently
+ *   than a string with Lua command.
  */
 KR_EXPORT
 int kr_view_load_uuids(const char *path, const char *action);
