@@ -424,14 +424,17 @@ static void process_record(zs_scanner_t *s)
 	if (!ok) {
 		kr_log_warning(RULES, "skipping zero-containing RR owner name\n");
 		return;
+
 	}
+
+	if (!owner_relativize(s))
+		return;
+
 	// .rpz-* owner; sounds OK to warn and skip even for non-RPZ input
 	//  TODO: support "rpz-client-ip"
 	char *last_label = NULL;
 	for (knot_dname_t *dn = s->r_owner; *dn != '\0'; dn += 1 + *dn)
 		last_label = (char *)dn + 1;
-
-	knot_dname_to_lower(s->r_owner);
 
 	if (last_label && strncmp(last_label, "rpz-ip", 6) == 0) {
 		kr_rule_ip_action_t action;
@@ -472,8 +475,6 @@ static void process_record(zs_scanner_t *s)
 		kr_log_warning(RULES, "skipping unsupported RR owner .%s\n", last_label);
 		return;
 	}
-	if (!owner_relativize(s))
-		return;
 
 	// RR type: mainly deal with various unsupported cases
 	switch (s->r_type) {
