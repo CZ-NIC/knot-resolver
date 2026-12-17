@@ -60,6 +60,8 @@ local function prepare_cache()
 	cache.open(100*MB)
 	cache.clear()
 
+	-- test that rpz-* check works in zones that have $ORIGIN defined
+	cache_a('origin4.', '5.5.5.5')
 	--- IPv4 tests ---
 	-- 192.0.2.0/24, boundaries included
 	cache_a('blocked4.', '192.0.2.7')
@@ -161,6 +163,7 @@ local function test_ipv6()
 end
 
 local function test_other()
+	blocked('rule relative to $ORIGIN', 'origin4.', kres.type.A)
 	blocked('CNAME to a blocked A', 'alias-blocked.', kres.type.A)
 	allowed('CNAME to an allowed A', 'alias-allowed.', kres.type.A)
 	allowed('TXT is never matched', 'txt.', kres.type.TXT)
@@ -184,6 +187,7 @@ net.ipv6 = false
 
 prepare_cache()
 load_rpz('policy.test.prefix.rpz')
+load_rpz('policy.test.prefix-origin.rpz')
 
 return {
 	test_ipv4,
