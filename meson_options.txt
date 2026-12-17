@@ -101,17 +101,6 @@ option(
   description: 'installs systemd-related files',
 )
 
-option(
-  'systemd_legacy_units',
-  type: 'combo',
-  choices: [
-    'disabled',
-    'enabled',
-  ],
-  value: 'disabled',
-  description: 'installs legacy systemd units for running without manager, like with versions before 6',
-)
-
 # Component options
 option(
   'bench',
@@ -159,6 +148,17 @@ option(
   ],
   value: 'auto',
   description: 'memory allocator to use in kresd',
+)
+
+option(
+  'valgrind',
+  type: 'combo',
+  choices: [
+    'disabled',
+    'enabled',
+  ],
+  value: 'disabled',
+  description: 'annotate custom allocators for use with Valgrind',
 )
 
 option(

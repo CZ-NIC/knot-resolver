@@ -187,8 +187,15 @@ static struct session2 *ioreq_spawn(int socktype, sa_family_t family,
 		if (socktype == SOCK_DGRAM) {
 			uv_udp_t *udp = (uv_udp_t *)session2_get_handle(s);
 			ret = uv_udp_bind(udp, &addr->ip, 0);
-		} else if (socktype == SOCK_STREAM){
+		} else if (socktype == SOCK_STREAM) {
 			uv_tcp_t *tcp = (uv_tcp_t *)session2_get_handle(s);
+#ifdef IP_BIND_ADDRESS_NO_PORT
+			int fd = -1;
+			if (uv_fileno((const uv_handle_t *)tcp, &fd) == 0) {
+				int on = 1;
+				setsockopt(fd, IPPROTO_IP, IP_BIND_ADDRESS_NO_PORT, &on, sizeof(on));
+			}
+#endif
 			ret = uv_tcp_bind(tcp, &addr->ip, 0);
 		}
 	}
@@ -208,19 +215,6 @@ static void ioreq_kill_pending(struct qr_task *task)
 		session2_kill_ioreq(task->pending[i], task);
 	}
 	task->pending_count = 0;
-}
-
-/** Get a mempool. */
-static inline struct mempool *pool_borrow(void)
-{
-	/* The implementation used to have extra caching layer,
-	 * but it didn't work well.  Now it's very simple. */
-	return mp_new((size_t)16 * 1024);
-}
-/** Return a mempool. */
-static inline void pool_release(struct mempool *mp)
-{
-	mp_delete(mp);
 }
 
 /** Create a key for an outgoing subrequest: qname, qclass, qtype.
@@ -310,27 +304,27 @@ static struct request_ctx *request_create(struct session2 *session,
                                           uint32_t uid)
 {
 	knot_mm_t pool = {
-		.ctx = pool_borrow(),
-		.alloc = (knot_mm_alloc_t) mp_alloc
+		.ctx = mp_new(MM_DEFAULT_BLKSIZE),
+		.alloc = (knot_mm_alloc_t)mp_alloc
 	};
 
 	/* Create request context */
 	struct request_ctx *ctx = mm_calloc(&pool, 1, sizeof(*ctx));
 	if (!ctx) {
-		pool_release(pool.ctx);
+		mp_delete(pool.ctx);
 		return NULL;
 	}
 
 	/* TODO Relocate pool to struct request */
 	if (session && kr_fails_assert(session->outgoing == false)) {
-		pool_release(pool.ctx);
+		mp_delete(pool.ctx);
 		return NULL;
 	}
 	ctx->source.session = session;
 	if (comm && comm->xdp) {
 	#if ENABLE_XDP
 		if (kr_fails_assert(session)) {
-			pool_release(pool.ctx);
+			mp_delete(pool.ctx);
 			return NULL;
 		}
 		memcpy(ctx->source.eth_to,   comm->eth_to,   sizeof(ctx->source.eth_to));
@@ -338,7 +332,7 @@ static struct request_ctx *request_create(struct session2 *session,
 		ctx->req.alloc_wire_cb = alloc_wire_cb;
 	#else
 		kr_assert(!EINVAL);
-		pool_release(pool.ctx);
+		mp_delete(pool.ctx);
 		return NULL;
 	#endif
 	}
@@ -459,7 +453,7 @@ static void request_free(struct request_ctx *ctx)
 	#endif
 	}
 	/* Return mempool to ring or free it if it's full */
-	pool_release(ctx->req.pool.ctx);
+	mp_delete(ctx->req.pool.ctx);
 	/* @note The 'task' is invalidated from now on. */
 	the_worker->stats.rconcurrent -= 1;
 }
@@ -1405,7 +1399,7 @@ static int worker_submit(struct session2 *session, struct comm_info *comm, knot_
 
 	// Parse the packet, unless it's useless anyway.
 	if (ret == 0) {
-		ret = knot_pkt_parse(pkt, 0);
+		ret = knot_pkt_parse(pkt, 1<<9); // TODO: use KNOT_PF_ONLYIN after dropping knot-dns < 3.5.7
 		if (ret == KNOT_ETRAIL && is_outgoing
 				&& !kr_fails_assert(pkt->parsed < pkt->size)) {
 			// We deal with this later, so that RCODE takes priority.
@@ -1416,6 +1410,9 @@ static int worker_submit(struct session2 *session, struct comm_info *comm, knot_
 					knot_strerror(ret));
 		}
 	}
+
+	if (ret && !is_outgoing)
+		the_worker->stats.dropped += 1;
 
 	/* Badly formed query when using DoH leads to a Bad Request */
 	if (session->custom_emalf_handling && !is_outgoing && ret) {
@@ -1429,8 +1426,6 @@ static int worker_submit(struct session2 *session, struct comm_info *comm, knot_
 	if (ret) {
 		if (is_outgoing && qry) // unusuable response from somewhat validated IP
 			qry->server_selection.error(qry, task->transport, KR_SELECTION_MALFORMED);
-		if (!is_outgoing)
-			the_worker->stats.dropped += 1;
 		if (task_matched_id) // notify task that answer won't be coming anymore
 			qr_task_step(task, addr, NULL);
 		return kr_error(EILSEQ);

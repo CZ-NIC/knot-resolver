@@ -4,9 +4,9 @@ project(
   'knot-resolver',
   ['c', 'cpp'],
   license: 'GPLv3+',
-  version: '6.4.2',
+  version: files('PROJECT_VERSION'),
   default_options: ['c_std=gnu11', 'b_ndebug=true'],
-  meson_version: '>=0.53',
+  meson_version: '>=0.57.0',
 )
 
 
@@ -18,14 +18,30 @@ endif
 
 
 message('--- required dependencies ---')
+# We try to give better hints when libknot dependency isn't satisfied.
 knot_version = '>=3.3'
-libknot = dependency('libknot', version: knot_version)
+libknot = dependency('libknot', required: false)
+if not libknot.found()
+  error('libknot dependency was NOT found; please install it:\n  https://www.knot-dns.cz/docs/latest/html/installation.html')
+elif not libknot.version().version_compare(knot_version)
+  dpkg = find_program('dpkg', required: false)
+  rpm = find_program('rpm', required: false)
+  if dpkg.found() and not rpm.found()
+    error('libknot dependency is too old; please consider\n  https://pkg.labs.nic.cz/doc/?project=knot-dns')
+  elif rpm.found() and not dpkg.found()
+    error('libknot dependency is too old; please consider\n  https://copr.fedorainfracloud.org/coprs/g/cznic/knot-dns/')
+  else
+    error('libknot dependency is too old; please upgrade it:\n  https://www.knot-dns.cz/docs/latest/html/installation.html')
+  endif
+endif
+
 if libknot.version() < '3.6'
   libdnssec = dependency('libdnssec', version: knot_version)
 else
   libdnssec = libknot # the libraries merged
 endif
 libzscanner = dependency('libzscanner', version: knot_version)
+
 libuv = dependency('libuv', version: '>=1.27')  # need uv_udp_connect()
 lmdb = dependency('lmdb', required: false)
 if not lmdb.found()  # darwin workaround: missing pkgconfig
@@ -78,7 +94,6 @@ endif
 systemd_work_dir = prefix / get_option('localstatedir') / 'lib' / 'knot-resolver'
 systemd_cache_dir = prefix / get_option('localstatedir') / 'cache' / 'knot-resolver'
 systemd_unit_dir = prefix / 'lib' / 'systemd' / 'system'
-systemd_tmpfiles_dir = prefix / 'lib' / 'tmpfiles.d'
 systemd_sysusers_dir = prefix / 'lib' / 'sysusers.d'
 completion_dir = prefix / 'share'
 
@@ -202,6 +217,9 @@ malloc = meson.get_compiler('c').find_library(
   # Fortunately it seems unlikely that dynamic wouldn't be found and static would be.
 )
 
+### Valgrind
+valgrind = get_option('valgrind') == 'enabled'
+
 ### C++ PyTorch
 libtorch = dependency('Torch', required: false)
 
@@ -214,12 +232,12 @@ summary({'sendmmsg': sendmmsg,
          'DoQ': [enable_quic, quic_sumstr],
          'capabilities': capng.found(),
          'malloc': malloc.found() ? malloc_name : 'libc default',
+         'valgrind': valgrind,
         }, section: 'Features', bool_yn: true)
 
 ### Systemd; most is in systemd/meson.build
 systemd_files = get_option('systemd_files')
-systemd_legacy_units = get_option('systemd_legacy_units')
-libsystemd = dependency('libsystemd', required: systemd_files == 'enabled')
+libsystemd = dependency('libsystemd', version: '>=235', required: systemd_files == 'enabled')
 summary({'libsystemd support': libsystemd.found(),
          'files': systemd_files == 'enabled',
         }, section: 'Systemd', bool_yn: true)
@@ -297,6 +315,7 @@ conf_data.set('ENABLE_SENDMMSG', sendmmsg.to_int())
 conf_data.set('ENABLE_XDP', xdp.to_int())
 conf_data.set('ENABLE_CAP_NG', capng.found().to_int())
 conf_data.set('ENABLE_JEMALLOC', malloc.found().to_int())
+conf_data.set('ENABLE_VALGRIND', valgrind.to_int())
 conf_data.set('ENABLE_DOH2', nghttp2.found().to_int())
 conf_data.set('ENABLE_QUIC', enable_quic.to_int())
 conf_data.set('DBG_ASSERTION_ABORT', get_option('debug').to_int())
@@ -383,7 +402,7 @@ if clangtidy.found()
       clangtidy,
       '-quiet',
       '-extra-arg=-Wno-unknown-warning-option', # version in CI is weird in this
-      '-p', meson.build_root(),
+      '-p', meson.project_build_root(),
     ] + c_src_lint
   )
 endif

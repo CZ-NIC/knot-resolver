@@ -2,6 +2,7 @@ import os
 from typing import Any, List, Literal, Optional, Set, Type, Union, cast
 
 from knot_resolver.datamodel.types import WritableFilePath
+from knot_resolver.logging import KRES_LOGTARGET_ENV_VAR
 from knot_resolver.utils.modeling import ConfigSchema
 from knot_resolver.utils.modeling.base_schema import is_obj_type_valid
 
@@ -111,13 +112,13 @@ class LoggingSchema(ConfigSchema):
 
         ---
         level: Global logging level.
-        target: Global logging stream target. "from-env" uses $KRES_LOGGING_TARGET and defaults to "stdout".
+        target: Global logging stream target. If 'from-arg', uses '--logtarget' argument ('stdout' by default).
         groups: List of groups for which 'debug' logging level is set.
         dnstap: Logging DNS requests and responses to a unix socket.
         """
 
         level: LogLevelEnum = "notice"
-        target: Union[LogTargetEnum, Literal["from-env"]] = "from-env"
+        target: Union[LogTargetEnum, Literal["from-arg"]] = "from-arg"
         groups: Optional[List[LogGroupsEnum]] = None
         dnstap: DnstapSchema = DnstapSchema()
 
@@ -129,10 +130,10 @@ class LoggingSchema(ConfigSchema):
     dnstap: DnstapSchema
 
     def _target(self, raw: Raw) -> LogTargetEnum:
-        if raw.target == "from-env":
-            target = os.environ.get("KRES_LOGGING_TARGET") or "stdout"
+        if raw.target == "from-arg":
+            target = os.environ.get(KRES_LOGTARGET_ENV_VAR) or "stdout"
             if not is_obj_type_valid(target, cast(Type[Any], LogTargetEnum)):
-                raise ValueError(f"logging target '{target}' read from $KRES_LOGGING_TARGET is invalid")
+                raise ValueError(f"logging target '{target}' from '--logtarget' argument is invalid")
             return cast(LogTargetEnum, target)
         return raw.target
 

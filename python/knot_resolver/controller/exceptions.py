@@ -1,10 +1,18 @@
 from typing import List
 
-from knot_resolver import KresBaseError
+from knot_resolver.exceptions import KresError
 
 
-class KresSubprocessControllerError(KresBaseError):
+class KresSubprocessControllerError(KresError):
     """Class for errors that are raised in the controller module."""
+
+
+class KresSubprocessControllerErrorNotifySocketError(KresSubprocessControllerError):
+    """Exception class for notify socket errors."""
+
+    def __init__(self, msg: str) -> None:
+        msg = f"notify socket error: {msg}"
+        super().__init__(msg)
 
 
 class KresSubprocessControllerExec(Exception):  # noqa: N818

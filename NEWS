@@ -1,17 +1,66 @@
-Knot Resolver 6.x.y (2026-0m-dd)
+Knot Resolver 6.5.1 (2026-10-22)
+================================
+
+Security
+--------
+- fix crash when forwarding - DoS via NULL deref
+  Reporters: Yuqi Qiu and Xiang Li, Nankai University (AOSP Lab).
+- fix crash or loop - DoS
+  Reporters: Joshua from AISLE
+- exhaustion of ports for outgoing TCP - DoS
+  The attack only worked if /network/out-interface-* was configured.
+  Reporters: Jonathan Horovitz, Yehuda Afek, and Anat Bremler-Barr from Tel Aviv University.
+
+Bugfixes
+--------
+- python: fix logging level mapping bug, regressed in 6.5.0 (!1918)
+- fix build with musl libc, regressed in 6.5.0 (!1917)
+- DoH: the unencrypted mode opened also a UDP socket (!1921)
+
+Improvements
+------------
+- performance of reloads with large cache on tmpfs (!1924)
+
+
+Knot Resolver 6.5.0 (2026-10-01)
 ================================
 
 Bugfixes
 --------
 - views: fix "unused tags" error when repeating a tag in views (!1883)
+- watchdog: detect file-changes done via rename*() syscall (!1895)  
+  This is relevant for RPZ files and TLS certs+keys.
+- DoH fixes for sharing connections among different users (!1844)
+- TCP-based connections used Nagle's algorithm since 6.2.0 (!1903)  
+  This mistake significantly increased latencies of such transports.
+- local-data: process upper-case names correctly (!1915)
 
 Packaging
 ---------
-- arch: updates and cleanup (!1858)
+- deb: migrate to sysusers and update packaging (!1857)
+- rpm: fix source build against libknot >= 3.6 (!1907)
+- python: 3.9+ (!1886), migrated to setuptools (!1889), removed typing-extensions (!1910)
+- Debian 11 is no longer supported
+- Debian,Ubuntu: i386 and armhf architectures no longer supported
 
 Improvements
 ------------
+- decrease RAM usage by a lot (!1901)
 - local-data: increase capacity to 63 GiB (logged MDB_MAP_FULL, !1885)
+- systemd: use unit's {Runtime,State,Cache}Directory directives instead of tmpfiles.d (!1853)
+- controller: reimplement the notify socket in Python (!1875)
+- python: improve Knot Resolver startup procedure (!1893)
+  Some startup actions previously handled by the manager have been moved to a separate startup program.
+- python: refactoring: utils (!1894), client (!1908)
+- allow running under an unknown user, e.g. in containers (!1914)
+
+Incompatible changes
+--------------------
+- remove legacy systemd unit files (kresd@.service, kres-cache-gc.service) (!1853)
+- remove $KRES_LOGGING_TARGET environment variable (!1893)  
+  You can override the default by passing `--logtarget` to `knot-resolver` command. (!1912)
+  /logging/target: removed `from-env` choice
+- docker: remove cross-platform build for linux/arm/v7 (!1904)
 
 
 Knot Resolver 6.4.2 (2026-08-05)
@@ -24,7 +73,7 @@ Bugfixes
 
 Improvements
 ------------
-- DoH: add unencrypted mode for reverese proxies (alpha, !1877)
+- DoH: add unencrypted mode for reverse proxies (alpha, !1877)
 - deal with LMDB 1.0.0 switching format (!1880)
 
 

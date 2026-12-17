@@ -22,7 +22,6 @@ depends=(
     python
     python-aiohttp
     python-jinja
-    python-typing_extensions
     python-yaml
     supervisor
     systemd
@@ -34,7 +33,7 @@ makedepends=(
     pkgconf
     python-build
     python-installer
-    python-poetry-core
+    python-setuptools
     python-wheel
 )
 

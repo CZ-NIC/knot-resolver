@@ -143,7 +143,7 @@ static bool net_listen_addrs(lua_State *L, int port, endpoint_flags_t flags, int
 	if (str != NULL) {
 		const bool is_unix = str[0] == '/';
 		int ret = 0;
-		if (!flags.kind && !flags.tls) { /* normal UDP or XDP */
+		if (!flags.kind && !flags.tls && !flags.http) { /* normal UDP or XDP */
 			flags.sock_type = SOCK_DGRAM;
 			ret = network_listen(str, port, nic_queue, flags);
 		}
@@ -274,6 +274,7 @@ static int net_listen(lua_State *L)
 			flags.http = true;
 		} else if (k && strcasecmp(k, "doq") == 0) {
 			flags.tls = flags.quic = true;
+			flags.http = false;
 		} else if (k) {
 			flags.kind = k;
 			if (strcasecmp(k, "doh") == 0) {
@@ -856,7 +857,7 @@ static int net_tls_client(lua_State *L)
 		lua_error_p(L, "out of memory or something like that :-/");
 	/* Shortcut for cleanup actions needed from now on. */
 	#define ERROR(...) do { \
-		free(newcfg); \
+		tls_client_param_unref(newcfg); \
 		lua_error_p(L, __VA_ARGS__); \
 	} while (false)
 
@@ -933,14 +934,15 @@ static int net_tls_client(lua_State *L)
 			const char *pin = lua_tostring(L, -1);
 			if (!pin)
 				ERROR("pin_sha256 is not a string");
-			uint8_t *pin_raw = malloc(TLS_SHA256_RAW_LEN);
+			const size_t PIN_MARGIN = 8;
+			uint8_t *pin_raw = malloc(TLS_SHA256_RAW_LEN + PIN_MARGIN);
 			/* Push the string early to simplify error processing. */
 			if (kr_fails_assert(pin_raw && array_push(newcfg->pins, pin_raw) >= 0)) {
 				free(pin_raw);
 				ERROR("%s", kr_strerror(ENOMEM));
 			}
 			int ret = kr_base64_decode((const uint8_t *)pin, strlen(pin),
-						pin_raw, TLS_SHA256_RAW_LEN + 8);
+						pin_raw, TLS_SHA256_RAW_LEN + PIN_MARGIN);
 			if (ret < 0) {
 				ERROR("not a valid pin_sha256: '%s' (length %d), %s\n",
 					pin, (int)strlen(pin), knot_strerror(ret));

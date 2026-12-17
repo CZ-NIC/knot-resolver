@@ -1,26 +1,29 @@
 import importlib.util
 import platform
 import re
+import sysconfig
 from pathlib import Path
 
-VERSION = "6.4.2"
+VERSION = "6.5.1"
 USER = "knot-resolver"
 GROUP = "knot-resolver"
 
 # dirs paths
 RUN_DIR = Path("/run/knot-resolver")
 ETC_DIR = Path("/etc/knot-resolver")
-SBIN_DIR = Path("/usr/sbin")
 CACHE_DIR = Path("/var/cache/knot-resolver")
 WORK_DIR = Path("/var/lib/knot-resolver")
+SBIN_DIR = Path("/usr/sbin")
+PYBIN_DIR = Path(sysconfig.get_path("scripts"))
 
 # files paths
 CONFIG_FILE = ETC_DIR / "config.yaml"
 API_SOCK_FILE = RUN_DIR / "kres-api.sock"
 
 # executables paths
-KRESD_EXECUTABLE = SBIN_DIR / "kresd"
-KRES_CACHE_GC_EXECUTABLE = SBIN_DIR / "kres-cache-gc"
+DAEMON_EXECUTABLE = SBIN_DIR / "kresd"
+CACHE_GC_EXECUTABLE = SBIN_DIR / "kres-cache-gc"
+MANAGER_EXECUTABLE = PYBIN_DIR / "kres-manager"
 
 LINUX_SYS = platform.system() == "Linux"
 FREEBSD_SYS = platform.system() == "FreeBSD"

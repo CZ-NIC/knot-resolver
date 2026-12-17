@@ -37,9 +37,9 @@ BuildRequires:  gcc-c++
 BuildRequires:  meson
 BuildRequires:  pkgconfig(cmocka)
 BuildRequires:  pkgconfig(gnutls)
-BuildRequires:  pkgconfig(libknot) >= 3.0.2
-BuildRequires:  pkgconfig(libzscanner) >= 3.0.2
-BuildRequires:  pkgconfig(libdnssec) >= 3.0.2
+BuildRequires: pkgconfig(libknot) >= 3.3
+BuildRequires: (pkgconfig(libdnssec) >= 3.3 or pkgconfig(libknot) >= 3.6)
+BuildRequires:  pkgconfig(libzscanner) >= 3.3
 BuildRequires:  pkgconfig(libnghttp2)
 BuildRequires:  pkgconfig(libsystemd)
 BuildRequires:  pkgconfig(libcap-ng)
@@ -59,11 +59,9 @@ Requires:       supervisor
 %if 0%{?suse_version}
 Requires:       python3-Jinja2
 Requires:       python3-PyYAML
-Requires:       python3-typing_extensions
 %else
 Requires:       python3-jinja2
 Requires:       python3-pyyaml
-Requires:       python3-typing-extensions
 %endif
 Recommends:     python3-prometheus_client
 Recommends:     python3-watchdog
@@ -214,7 +212,6 @@ getent passwd knot-resolver >/dev/null || useradd -r -g knot-resolver -d %{_sysc
 
 %post
 # systemd_post macro is not needed for anything (calls systemctl preset)
-%tmpfiles_create %{_tmpfilesdir}/knot-resolver.conf
 %if "x%{?fedora}" == "x"
 /sbin/ldconfig
 %endif
@@ -244,11 +241,11 @@ getent passwd knot-resolver >/dev/null || useradd -r -g knot-resolver -d %{_sysc
 %dir %{_unitdir}/multi-user.target.wants
 %{_unitdir}/knot-resolver.service
 %{_unitdir}/multi-user.target.wants/knot-resolver.service
-%{_tmpfilesdir}/knot-resolver.conf
 %ghost /run/%{name}
 %ghost %{_localstatedir}/cache/%{name}
 %attr(750,knot-resolver,knot-resolver) %dir %{_libdir}/%{name}
 %{_bindir}/kresctl
+%{_bindir}/kres-manager
 %{_bindir}/knot-resolver
 %{_sbindir}/kresd
 %{_sbindir}/kres-cache-gc
@@ -287,7 +284,7 @@ getent passwd knot-resolver >/dev/null || useradd -r -g knot-resolver -d %{_sysc
 %{_libdir}/knot-resolver/kres_modules/view.lua
 %{_libdir}/knot-resolver/kres_modules/watchdog.lua
 %{_libdir}/knot-resolver/kres_modules/workarounds.lua
-%{python3_sitearch}/knot_resolver*
+%{python3_sitelib}/knot_resolver*
 %{_mandir}/man8/kresd.8.gz
 %{_mandir}/man8/kresctl.8.gz
 %{_datadir}/bash-completion/completions/kresctl
