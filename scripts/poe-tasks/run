@@ -39,11 +39,39 @@ done
 shopt -u globstar
 shopt -u nullglob
 echo
+echo -------------------------
+echo Adding local SBIN to PATH
+echo -------------------------
+export PATH="$KRES_DEV_INSTALL_DIR/sbin:$PATH"
+which kresd
+which kres-cache-gc
+echo
+echo --------------------------------
+echo Expanding YAML DEV configuration
+echo --------------------------------
+KRES_EXPANDED_CONFIG_FILE="${KRES_DEV_CONFIG_FILE%.yaml}.resolved.yaml"
+(
+    RUNDIR="$KRES_DEV_INSTALL_DIR/run/knot-resolver" \
+    CACHE_STORAGE="$KRES_DEV_INSTALL_DIR/var/cache/knot-resolver" \
+    eval 'cat <<EOF
+'"$(cat $KRES_DEV_CONFIG_FILE)"'
+EOF'
+) > $KRES_EXPANDED_CONFIG_FILE
+cat $KRES_EXPANDED_CONFIG_FILE
+echo
+echo -------------------------------------------
+echo Configuring local user and group as default
+echo -------------------------------------------
+export KRES_USER="$(id -un)"
+echo "KRES_USER=$KRES_USER"
+export KRES_GROUP="$(id -gn)"
+echo "KRES_GROUP=$KRES_GROUP"
+echo
 echo ----------------------
 echo Starting Knot Resolver
 echo ----------------------
 python3 -m knot_resolver.launcher \
     --logtarget stdout \
     --loglevel debug \
-    --config "$KRES_DEV_CONFIG_FILE" \
+    --config "$KRES_EXPANDED_CONFIG_FILE" \
     "$@"

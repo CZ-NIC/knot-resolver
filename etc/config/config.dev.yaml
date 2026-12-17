@@ -1,3 +1,10 @@
+# Placeholder values are automatically expanded when using the 'poe run' command.
+# The resulting configuration is saved alongside this file as 'config.dev.expanded.yaml'
+# and displayed before the resolver starts.
+# You can replace the placeholder values with your own configuration if needed.
+# Make sure you understand the implications of your changes.
+
+rundir: ${RUNDIR}
 workers: 1
 logging:
   level: notice
@@ -7,5 +14,7 @@ logging:
 network:
   listen:
     - interface: 127.0.0.1@5335
-# management:
-#   interface: 127.0.0.1@5000
+cache:
+  storage: ${CACHE_STORAGE}
+management:
+  unix-socket: ${RUNDIR}/api.sock
