@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -12,6 +11,7 @@ from .executables import (
     KRES_CACHE_GC_EXECUTABLE,
     KRES_DAEMON_EXECUTABLE,
     KRES_MANAGER_EXECUTABLE,
+    PYTHON_EXECUTABLE,
 )
 
 if TYPE_CHECKING:
@@ -79,7 +79,7 @@ class SubprocessConfig:
         command_args: tuple[str, ...] = (KRES_MANAGER_EXECUTABLE,)
         if not KRES_MANAGER_EXECUTABLE:
             command_args = (
-                str(shutil.which("python3")),
+                PYTHON_EXECUTABLE,
                 "-m",
                 "knot_resolver.manager",
             )

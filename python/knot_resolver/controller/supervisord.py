@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 from xmlrpc.client import Fault, ServerProxy
@@ -22,6 +21,7 @@ from .config import (
     SupervisordConfig,
 )
 from .exceptions import ControllerError
+from .executables import SUPERVISORD_EXECUTABLE
 from .subprocess import Subprocess, SubprocessID, SubprocessStatus, SubprocessType
 
 if TYPE_CHECKING:
@@ -88,8 +88,7 @@ class SupervisordController:
         config_path_tmp.rename(SUPERVISORD_CONFIG_FILE_NAME)
 
     def exec(self) -> None:
-        supervisord = shutil.which("supervisord")
-        if not supervisord:
+        if not SUPERVISORD_EXECUTABLE:
             msg = "failed to find 'supervisord' executable"
             raise ControllerError(msg)
 
@@ -99,7 +98,7 @@ class SupervisordController:
             raise ControllerError(msg)
 
         args = (
-            str(supervisord),
+            SUPERVISORD_EXECUTABLE,
             "--configuration",
             str(config_path),
         )
@@ -108,7 +107,7 @@ class SupervisordController:
         logging.shutdown()
 
         try:
-            os.execv(supervisord, args)
+            os.execv(SUPERVISORD_EXECUTABLE, args)
         except OSError as e:
             msg = f"supervisord controller exec failed: {e}"
             raise ControllerError(msg) from e

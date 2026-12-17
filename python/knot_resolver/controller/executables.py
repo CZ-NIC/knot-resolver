@@ -1,6 +1,12 @@
 import shutil
+import sys
 
 # Python executables
+PYTHON_EXECUTABLE = sys.executable
+
+SUPERVISORD_EXECUTABLE_NAME = "supervisord"
+SUPERVISORD_EXECUTABLE = shutil.which(SUPERVISORD_EXECUTABLE_NAME)
+
 KRES_MANAGER_EXECUTABLE_NAME = "kres-manager"
 KRES_MANAGER_EXECUTABLE = shutil.which(KRES_MANAGER_EXECUTABLE_NAME)
 
