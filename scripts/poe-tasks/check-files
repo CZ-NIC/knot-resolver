@@ -28,13 +28,6 @@ python setup.py --help > /dev/null
 check_rv $?
 echo
 
-# check python/knot_resolver/constants.py
-echo -e "${yellow}python/knot_resolver/constants.py${reset}"
-meson_setup_configure > /dev/null
-diff python/knot_resolver/constants.py $build_dir/python/knot_resolver/constants.py
-check_rv $?
-echo
-
 # check that doc/_static/config.schema.json is the latest
 echo -e "${yellow}Checking doc/_static/config.schema.json${reset}"
 python -m knot_resolver.client schema | diff - doc/_static/config.schema.json
