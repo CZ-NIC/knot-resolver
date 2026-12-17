@@ -433,6 +433,44 @@ static void answer_finalize(struct kr_request *request)
 	}
 }
 
+/* A single address that is matched agains the ruledb ip prefix blocklist
+ * prompts the response to change to the rule's response code.
+ * the action is stored in the action pointer.
+ * This function returns:
+ * - true when we found a matching rule to the answer IP
+ * - false otherwise */
+static int answer_ip_finalize(struct kr_request *req, uint8_t *action)
+{
+	const ranked_rr_array_t *arr = &req->answ_selected;
+
+	for (size_t i = 0; i < arr->len; ++i) {
+		const ranked_rr_array_entry_t *e = arr->at[i];
+		if (!e->to_wire)
+			continue;
+		const knot_rrset_t *rr = e->rr;
+		if (rr->type != KNOT_RRTYPE_A && rr->type != KNOT_RRTYPE_AAAA)
+			continue;
+
+		knot_rdata_t *rd = rr->rrs.rdata;
+		for (uint16_t j = 0; j < rr->rrs.count; ++j, rd = knot_rdataset_next(rd)) {
+			union kr_sockaddr sa = { 0 };
+			if (rr->type == KNOT_RRTYPE_A && rd->len == 4) {
+				sa.ip4.sin_family = AF_INET;
+				memcpy(&sa.ip4.sin_addr, rd->data, 4);
+			} else if (rr->type == KNOT_RRTYPE_AAAA && rd->len == 16) {
+				sa.ip6.sin6_family = AF_INET6;
+				memcpy(&sa.ip6.sin6_addr, rd->data, 16);
+			} else {
+				continue;
+			}
+
+			if (kr_rule_prefix_select_action(req, &sa.ip, action) == 0)
+				return true;
+		}
+	}
+	return false;
+}
+
 static int query_finalize(struct kr_request *request, struct kr_query *qry, knot_pkt_t *pkt)
 {
 	knot_pkt_begin(pkt, KNOT_ADDITIONAL);
@@ -930,12 +968,52 @@ int kr_resolve_checkout(struct kr_request *request, const struct sockaddr *src,
 	return kr_ok();
 }
 
+static inline void rpz_blocked_answer(struct kr_request *req,
+		knot_pkt_t *answer, uint8_t rcode)
+{
+	const ranked_rr_array_t *sel[] = kr_request_selected(req);
+	for (int psec = KNOT_ANSWER; psec <= KNOT_ADDITIONAL; ++psec)
+		for (size_t i = 0; i < sel[psec]->len; ++i)
+			sel[psec]->at[i]->to_wire = false;
+	knot_wire_clear_ad(answer->wire);
+	knot_wire_set_rcode(answer->wire, rcode);
+	/* TODO Make this EDE code configurable */
+	kr_request_set_extended_error(req, KNOT_EDNS_EDE_BLOCKED,
+			"66BQ: answer within blocked ip prefix");
+}
+
 int kr_resolve_finish(struct kr_request *request, int state)
 {
 	request->state = state;
 	/* Finalize answer and construct whole wire-format (unless dropping). */
 	knot_pkt_t *answer = kr_request_ensure_answer(request);
 	if (answer) {
+		uint8_t action;
+		if (request->state != KR_STATE_DONE
+				|| !answer_ip_finalize(request, &action))
+			goto skip_rpz_action;
+
+		switch (action) {
+		case KR_RULE_IP_PASSTHRU:
+			break;
+		case KR_RULE_IP_DROP:
+			/* TODO revisit the RCODE choice here */
+			rpz_blocked_answer(request, answer, KNOT_RCODE_SERVFAIL);
+			request->options.NO_ANSWER = true;
+			request->state = KR_STATE_FAIL;
+			break;
+		case KR_RULE_IP_REFUSED:
+			rpz_blocked_answer(request, answer, KNOT_RCODE_REFUSED);
+			break;
+		case KR_RULE_IP_NODATA:
+			rpz_blocked_answer(request, answer, KNOT_RCODE_NOERROR);
+			break;
+		case KR_RULE_IP_NXDOMAIN:
+			rpz_blocked_answer(request, answer, KNOT_RCODE_NXDOMAIN);
+			break;
+		}
+
+skip_rpz_action:
 		ITERATE_LAYERS(request, NULL, answer_finalize);
 		answer_finalize(request);
 
