@@ -95,6 +95,7 @@ unit_tests += [
   ['rplan', files('test_rplan.c')],
   ['utils', files('test_utils.c')],
   ['zonecut', files('test_zonecut.c')],
+  ['ip_parser', files('test_ip_parser.c')],
 ]
 
 integr_tests += [
