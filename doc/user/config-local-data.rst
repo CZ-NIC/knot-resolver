@@ -149,7 +149,11 @@ It provides various input formats described in following subsections.
    So far, RPZ support is limited to the most common features:
 
    * just files which are *not* automatically reloaded when changed
-   * rules with ``rpz-*`` labels are ignored, e.g. ``.rpz-client-ip``
+   * rules with ``rpz-ip`` labels block answers whose A/AAAA records fall into
+     the given IPv4 or IPv6 prefix.  Only ``CNAME .`` is supported; such answers
+     are replaced by ``RCODE REFUSED`` with EDE ``Blocked``.  Rules with other
+     targets are skipped with a warning.
+   * other rules with ``rpz-*`` labels are ignored, e.g. ``.rpz-client-ip``
    .. * ``CNAME *.some.thing`` does not expand the wildcard
    * wildcard support is limited to left-hand side of CNAME:
      ``*.some.name. CNAME .`` or ``*.some.name. CNAME *.`` or ``*.some.name. CNAME block.page.``
