@@ -15,6 +15,7 @@
     #include <alloca.h>
 #endif
 
+#include <ctype.h>
 #include <libzscanner/scanner.h>
 #include <libknot/rrset.h>
 
@@ -120,6 +121,186 @@ static int rr_trie2rule(const char *key_data, uint32_t key_len, trie_val_t *rr_p
 	return local_data_ins(key, rr, NULL, c->tags, c->opts);
 	//TODO: check error logging path here (LMDB)
 }
+
+/* The current implementation only supports 'CNAME .', other variations
+ * cause warnings and ignore the malformed rules. If complete implementation
+ * of CNAME ... is required set the COMPLETE_RPZ_IP_CAME_SEMANTICS macro to 1.
+ * That would enable
+ *	CNAME .			~> NXDOMAIN
+ *	CNAME *.		~> NOERROR (NODATA)
+ *	CNAME rpz-passthru.	~> PASSTHRU
+ *	CNAME rpz-drop.		~> DROP
+ * and REFUSED would not be accessible. */
+#define COMPLETE_RPZ_IP_CNAME_SEMANTICS 0
+
+#define IPV4_LABELS 4
+#define IPV6_LABELS 8
+/* subnet prefix and .rpz-ip */
+#define RPZ_IP_CEREMONY 2
+#define MAX_RPZ_IPV6_LABELS (IPV6_LABELS + RPZ_IP_CEREMONY)
+
+static int parse_sized_octet(uint8_t *s, uint8_t **end_ptr,
+		uint8_t *out_octet)
+{
+	if (!s || !out_octet || !end_ptr)
+		return kr_error(EINVAL);
+
+	uint8_t size = *(s++);
+	if (size < 1 || size > 3)
+		return kr_error(ERANGE);
+
+	/* allow larger to check 2^8 - 1 limit later */
+	uint16_t v = 0;
+	for (int i = 0; i < size; ++i) {
+		if (!isdigit(*s))
+			return kr_error(ERANGE);
+		v = v * 10 + *(s++) - '0';
+	}
+	if (v > 255)
+		return kr_error(ERANGE);
+	*end_ptr = s;
+	*out_octet = (uint8_t)v;
+	return kr_ok();
+}
+
+static int parse_sized_hex_quartet(const uint8_t *s, uint8_t size,
+		uint16_t *out)
+{
+	if (!s || !out || size < 1 || size > 4)
+		return kr_error(EINVAL);
+	uint16_t v = 0;
+	for (int i = 0; i < size; ++i) {
+		if (!isxdigit(s[i]))
+			return kr_error(EINVAL);
+
+		v = (v << 4) | (isdigit(s[i])
+				? s[i] - '0'
+				: tolower(s[i]) - 'a' + 10);
+	}
+	*out = v;
+	return 0;
+}
+
+/* Export ipv4 dname parser for unit tests */
+KR_EXPORT
+int parse_v4_prefix(knot_dname_t *r_owner, struct in_addr *addr, uint8_t *s_len)
+{
+	int ret = 0;
+	uint8_t *ptr = NULL;
+
+	if ((ret = parse_sized_octet(r_owner, &ptr, s_len)) != 0)
+		return ret;
+	if (*s_len == 0 || *s_len > 32)
+		return kr_error(EINVAL);
+
+	uint8_t *bytes = (uint8_t *)addr;
+	for (int i = 0; i < IPV4_LABELS; ++i) {
+		ret = parse_sized_octet(ptr, &ptr, &bytes[IPV4_LABELS - 1 - i]);
+		if (ret != 0)
+			return ret;
+	}
+
+	return knot_dname_is_case_equal(ptr, (const knot_dname_t *)"\006rpz-ip")
+		? kr_ok() : kr_error(EINVAL);
+}
+
+/* Export ipv6 dname parser for unit tests */
+KR_EXPORT
+int parse_v6_prefix(knot_dname_t *r_owner, struct in6_addr *addr, uint8_t *s_len)
+{
+	int ret = 0;
+	uint8_t *ptr = NULL;
+	if ((ret = parse_sized_octet(r_owner, &ptr, s_len)) != 0)
+		return ret;
+	if (*s_len == 0 || *s_len > 128)
+		return kr_error(EINVAL);
+
+	size_t labels = knot_dname_labels(r_owner, NULL);
+	if (labels <= RPZ_IP_CEREMONY || labels > MAX_RPZ_IPV6_LABELS)
+		return kr_error(EINVAL);
+
+	memset(addr, 0, sizeof(*addr));
+	const int n_q = labels - RPZ_IP_CEREMONY;
+	bool zz_found = false;
+	int k = 0;
+	for (int i = 0; i < n_q; ++i) {
+		uint8_t size = *ptr++;
+		if (size == 2 && tolower(ptr[0]) == 'z' && tolower(ptr[1]) == 'z') {
+			if (zz_found)
+				return kr_error(EINVAL);
+
+			zz_found = true;
+			k += IPV6_LABELS - (n_q - 1);
+		} else {
+			uint16_t q;
+			if (k >= IPV6_LABELS)
+				return kr_error(EINVAL);
+			if ((ret = parse_sized_hex_quartet(ptr, size, &q)) != 0)
+				return ret;
+			addr->s6_addr16[IPV6_LABELS - 1 - k++] = htons(q);
+		}
+		ptr += size;
+	}
+
+	if (k != IPV6_LABELS || !knot_dname_is_case_equal(ptr,
+				(const knot_dname_t *)"\006rpz-ip"))
+		return kr_error(EINVAL);
+	return kr_ok();
+}
+
+static int parse_v4_prefix_rule(knot_dname_t *r_owner,
+		kr_rule_ip_action_t action,
+		const struct kr_rule_zonefile_config *c)
+{
+	struct sockaddr_in sa = { .sin_family = AF_INET };
+	uint8_t s_len;
+	int ret = parse_v4_prefix(r_owner, &sa.sin_addr, &s_len);
+	if (ret)
+		return ret;
+	return kr_rule_prefix_insert_action((struct sockaddr *)&sa, s_len,
+			action, c->tags, c->opts);
+}
+
+static int parse_v6_prefix_rule(knot_dname_t *r_owner,
+		kr_rule_ip_action_t action,
+		const struct kr_rule_zonefile_config *c)
+{
+	struct sockaddr_in6 sa = { .sin6_family = AF_INET6 };
+	uint8_t s_len;
+	int ret = parse_v6_prefix(r_owner, &sa.sin6_addr, &s_len);
+	if (ret)
+		return ret;
+	return kr_rule_prefix_insert_action((struct sockaddr *)&sa, s_len,
+			action, c->tags, c->opts);
+}
+
+static int rpz_target2action(knot_dname_t *target, kr_rule_ip_action_t *action)
+{
+	knot_dname_to_lower(target);
+#if COMPLETE_RPZ_IP_CNAME_SEMANTICS
+	if (target[0] == '\0')
+		*action = KR_RULE_IP_NXDOMAIN;
+	else if (knot_dname_is_equal(target, (const knot_dname_t *)"\001*"))
+		*action = KR_RULE_IP_NODATA;
+	else if (knot_dname_is_equal(target,
+				(const knot_dname_t *)"\014rpz-passthru"))
+		*action = KR_RULE_IP_PASSTHRU;
+	else if (knot_dname_is_equal(target,
+				(const knot_dname_t *)"\010rpz-drop"))
+		*action = KR_RULE_IP_DROP;
+	else if (knot_dname_is_equal(target,
+				(const knot_dname_t *)"\014rpz-tcp-only"))
+		*action = KR_RULE_IP_TCP_ONLY;
+	else
+		return kr_error(ENOTSUP);
+	return kr_ok();
+#endif /* COMPLETE_RPZ_IP_CNAME_SEMANTICS */
+	if (target[0] != '\0')
+		return kr_error(ENOTSUP);
+	*action = KR_RULE_IP_REFUSED;
+	return kr_ok();
+}
+
 
 /// Process a scanned CNAME RR into a rule
 static void cname_scan2rule(zs_scanner_t *s)
@@ -246,10 +427,48 @@ static void process_record(zs_scanner_t *s)
 	}
 	// .rpz-* owner; sounds OK to warn and skip even for non-RPZ input
 	//  TODO: support "rpz-client-ip"
-	const char *last_label = NULL;
+	char *last_label = NULL;
 	for (knot_dname_t *dn = s->r_owner; *dn != '\0'; dn += 1 + *dn)
-		last_label = (const char *)dn + 1;
-	if (last_label && strncmp(last_label, "rpz-", 4) == 0) {
+		last_label = (char *)dn + 1;
+
+	knot_dname_to_lower(s->r_owner);
+
+	if (last_label && strncmp(last_label, "rpz-ip", 6) == 0) {
+		kr_rule_ip_action_t action;
+
+		if (s->r_type != KNOT_RRTYPE_CNAME
+				|| rpz_target2action(s->r_data, &action)) {
+			char owner_str[KNOT_DNAME_TXT_MAXLEN + 1];
+			char *r = knot_dname_to_str(owner_str, s->r_owner, sizeof(owner_str));
+			if (unlikely(!r))
+				strcpy(owner_str, "?");
+			kr_log_warning(RULES, "Skipping rpz-ip rule '%s': %s\n",
+					/* Might be useful for locating the failing rule */
+					owner_str,
+					s->r_type != KNOT_RRTYPE_CNAME
+					? "unsupported RR type (only CNAME)"
+					: "unsupported CNAME target");
+			return;
+		}
+		size_t labels = knot_dname_labels(s->r_owner, NULL);
+		int ret = -1;
+		char ll_val = last_label[0];
+		last_label[0] = '\0';
+		bool is_v6 = labels != 6 || strchr((char *)s->r_owner, 'z') != NULL;
+		last_label[0] = ll_val;
+		ret = is_v6
+			? parse_v6_prefix_rule(s->r_owner, action, s_data->c)
+			: parse_v4_prefix_rule(s->r_owner, action, s_data->c);
+		if (ret != 0) {
+			char owner_str[KNOT_DNAME_TXT_MAXLEN + 1];
+			char *r = knot_dname_to_str(owner_str, s->r_owner, sizeof(owner_str));
+			if (unlikely(!r))
+				strcpy(owner_str, "?");
+			kr_log_warning(RULES, "Failed to parse or store rpz-ip rule '%s' (ret: %d)\n",
+					owner_str, ret);
+		}
+		return;
+	} else if (last_label && strncmp(last_label, "rpz-", 4) == 0) {
 		kr_log_warning(RULES, "skipping unsupported RR owner .%s\n", last_label);
 		return;
 	}
