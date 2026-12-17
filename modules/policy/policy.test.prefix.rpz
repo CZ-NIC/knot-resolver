@@ -1,0 +1,34 @@
+; RPZ with rpz-ip triggers, owners relative to the root (no $ORIGIN / SOA)
+$TTL 30
+
+; byte-aligned /24
+24.0.2.0.192.rpz-ip.		CNAME	.
+; wide /8
+8.0.0.0.10.rpz-ip.		CNAME	.
+; passthru is not implemented, this test is therefore pointless now
+; TODO enable in case passthru gets implemented
+; 32.1.1.1.10.rpz-ip.		CNAME	rpz-passthru.
+
+; non-byte-aligned /15 (198.18.0.0 - 198.19.255.255)
+15.0.0.18.198.rpz-ip.		CNAME	.
+; single host /32
+32.9.113.0.203.rpz-ip.		CNAME	.
+; 3.0.0.0/8: matches the bytes of a 4-byte TXT rdata if types were not checked
+8.0.0.0.3.rpz-ip.		CNAME	.
+
+; byte-aligned /48, compressed with zz
+48.zz.db8.2001.rpz-ip.		CNAME	.
+; single host /128
+128.1.zz.db9.2001.rpz-ip.	CNAME	.
+; non-byte-aligned /20	(3fff:0000:: - 3fff:0fff:ffff:...)
+20.zz.3fff.rpz-ip.		CNAME	.
+
+; malformed or non-matching rules: must be skipped, loading continues
+33.0.0.0.100.rpz-ip.		CNAME	.
+24.0.0.0.300.rpz-ip.		CNAME	.
+24.0.0.0.101.rpz-ip.		A	192.0.2.1
+24.0.0.0.11.rpz-ipx.		CNAME	.
+36.zz.zz.40.rpz-ip. 		CNAME	.
+
+; an ordinary local-data rule whose address is inside 192.0.2.0/24
+localdata.			A	192.0.2.9

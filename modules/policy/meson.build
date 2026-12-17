@@ -9,6 +9,7 @@ config_tests += [
   ['policy', files('policy.test.lua')],
   ['policy.slice', files('policy.slice.test.lua')],
   ['policy.rpz', files('policy.rpz.test.lua')],
+  ['policy.prefixip', files('policy.prefixip.test.lua')],
 ]
 
 integr_tests += [
