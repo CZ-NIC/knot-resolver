@@ -573,6 +573,14 @@
                         "description": "Destination subnet, as an additional condition.",
                         "default": null
                     },
+                    "uuid-file": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "File containing uuids used to allow users querying over DoH.",
+                        "default": null
+                    },
                     "protocols": {
                         "type": [
                             "array",
@@ -661,14 +669,6 @@
                             "price_factor": 1.0,
                             "fallback": true
                         }
-                    },
-                    "uuid-file": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "description": "File containing uuids used to whitelist users querying over DoH. Applied to all subnets.",
-                        "default": null
                     }
                 }
             },

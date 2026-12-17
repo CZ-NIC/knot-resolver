@@ -66,10 +66,12 @@ Conditions
    .. option:: uuid-file: <path>
 
       Identifies the client based on the uuid passed as part of a request sent
-      over DoH. The file only supports line separated UUIDs (:rfc:`9562`).
-      Only action usable with the uuid-file condition is :ref:`tags`. Otherwise
-      all users that fails to provide UUID or provide UUID that is not in one
-      of the uuid files will receive answer with status REFUSED.
+      over DoH. The file only supports line-separated UUIDs (:rfc:`9562`).
+      You can combine this directly with ``answer: allow`` or ``tags:``.
+      
+      Match by UUID has the highest priority among the rules.
+      Without a successful match, the query falls on other rules,
+      so you most likely want to have another rule which refuses everyone else.
 
 Actions
 -------

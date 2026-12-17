@@ -10,8 +10,6 @@ assert(C.kr_view_load_uuids('{{ view.uuid_file }}',
 	{{ policy_tags_assign(view.tags, view.tags_audit) }}
 {%- elif view.answer %}
 	{{ view_answer(view.answer) }}
-{%- else %}
-	{{ view_answer('allow') }}
 {%- endif %}
 ) == 0)
 {% else %}

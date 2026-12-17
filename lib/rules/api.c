@@ -1433,22 +1433,13 @@ static const uint8_t KEY_VIEW_UUID[1] = "u";
 
 #define KR_UUID_STRLEN 36
 
-static knot_db_val_t uuid_key_build(uint8_t key_data[KEY_MAXLEN],
-				    const uint8_t uuid[KR_UUID_BYTES])
+static knot_db_val_t uuid_key_build(uint8_t key_data[KEY_MAXLEN], const uint8_t uuid[KR_UUID_BYTES])
 {
 	knot_db_val_t key;
-	key.data = &key_data[KEY_RULESET_MAXLEN];
-	key.len = 0;
-	if (uuid) {
-		memcpy(key.data, uuid, KR_UUID_BYTES);
-		key.len = KR_UUID_BYTES;
-	}
+	key.data = &key_data[sizeof(KEY_VIEW_UUID)];
+	key.len = KR_UUID_BYTES;
+	memcpy(key.data, uuid, key.len);
 	KEY_PREPEND(key, KEY_VIEW_UUID);
-
-	const size_t rsp_len = strlen(RULESET_DEFAULT);
-	key.data -= rsp_len;
-	key.len  += rsp_len;
-	memcpy(key.data, RULESET_DEFAULT, rsp_len);
 	return key;
 }
 
@@ -1531,25 +1522,10 @@ int kr_view_load_uuids(const char *path, const char *action)
 		if (ret)
 			break;
 	}
-	/* There might be another uuid file that is not empty, but
-	 * this is a configuration error either way */
-	if (lineno == 0) {
-		kr_log_warning(RULES, "Empty uuid file found, all DoH queries would be REFUSED!\n");
-		ret = kr_error(EINVAL);
-	}
 	if (ret == 0 && ferror(f))
 		ret = kr_error(EIO);
 	free(line);
 	(void)fclose(f);
-	if (ret) {
-		return ret;
-	}
-
-	key = uuid_key_build(key_data, NULL);
-	knot_db_val_t val_tmp;
-	ret = ruledb_op(read, &key, &val_tmp, 1);
-	if (ret == kr_error(ENOENT))
-		return ruledb_op(write, &key, &val, 1);
 	return ret;
 }
 
@@ -1574,7 +1550,7 @@ static bool req_proto_matches(const struct kr_request *req, kr_proto_set proto_s
 	kr_proto_set mask = 1 << req_proto(req);
 	return mask & proto_set;
 }
-static void log_action(const struct kr_request *req, knot_db_val_t act)
+static void log_action(const struct kr_request *req, knot_db_val_t act, bool by_uuid)
 {
 	if (!kr_log_is_debug(RULES, req))
 		return;
@@ -1582,31 +1558,23 @@ static void log_action(const struct kr_request *req, knot_db_val_t act)
 	char act_0t[act.len + 1];
 	memcpy(act_0t, act.data, act.len);
 	act_0t[act.len] = 0;
-	VERBOSE_MSG(req->rplan.initial, "=> view selected action: %s\n", act_0t);
+	VERBOSE_MSG(req->rplan.initial, "=> view selected action%s: %s\n",
+			(by_uuid ? " by UUID" : ""), act_0t);
 }
 
-int kr_view_uuid_select_action(const uint8_t uuid[KR_UUID_BYTES],
-		knot_db_val_t *selected)
+int kr_view_uuid_select_action(const char *user_key, knot_db_val_t *selected)
 {
+	uint8_t uuid[KR_UUID_BYTES];
+	int ret = kr_uuid_parse(user_key, uuid);
+	if (ret != 0)
+		return ret;
 	uint8_t key_data[KEY_MAXLEN];
-	knot_db_val_t val;
-	knot_db_val_t key = uuid_key_build(key_data, NULL);
-
-	if (ruledb_op(read, &key, &val, 1) == kr_error(ENOENT))
-		return kr_error(ENOENT);
-
-	if (uuid) {
-		key = uuid_key_build(key_data, uuid);
-		if (ruledb_op(read, &key, &val, 1) == 0) {
-			*selected = val;
-			return kr_ok();
-		}
-	}
-	static const char DENY[] = "policy.REFUSE";
-	*selected = (knot_db_val_t){
-		.data = (void *)DENY, .len = sizeof(DENY) - 1
-	};
-	return kr_ok();
+	knot_db_val_t val, key;
+	key = uuid_key_build(key_data, uuid);
+	ret = ruledb_op(read, &key, &val, 1);
+	if (ret == 0)
+		*selected = val;
+	return ret;
 }
 
 int kr_view_select_action(const struct kr_request *req, knot_db_val_t *selected)
@@ -1615,12 +1583,10 @@ int kr_view_select_action(const struct kr_request *req, knot_db_val_t *selected)
 	const struct sockaddr * const addr = req->qsource.addr;
 	if (!addr) return kr_error(ENOENT); // internal request; LATER: act somehow?
 
-	uint8_t uuid[KR_UUID_BYTES];
-	const bool has_uuid = req->qsource.user_key
-		&& kr_uuid_parse(req->qsource.user_key, uuid) == 0;
-	int ret = kr_view_uuid_select_action(has_uuid ? uuid : NULL, selected);
-	if (ret != kr_error(ENOENT))
-		return ret;
+	if (req->qsource.user_key && kr_view_uuid_select_action(req->qsource.user_key, selected) == 0) {
+		log_action(req, *selected, true);
+		return kr_ok();
+	}
 
 	// Init the addr-based part of key; it's pretty static.
 	uint8_t key_data[KEY_MAXLEN];
@@ -1632,6 +1598,8 @@ int kr_view_select_action(const struct kr_request *req, knot_db_val_t *selected)
 		case AF_INET6: KEY_PREPEND(key, KEY_VIEW_SRC6);  break;
 		default:       kr_assert(false);  return kr_error(EINVAL);
 	}
+
+	int ret;
 
 	// Init code for managing the ruleset part of the key.
 	// LATER(optim.): we might cache the ruleset list a bit
@@ -1710,8 +1678,8 @@ int kr_view_select_action(const struct kr_request *req, knot_db_val_t *selected)
 					val.len  -= abytes;
 				}
 				// we passed everything; `val` contains just the action
-				log_action(req, val);
 				*selected = val;
+				log_action(req, *selected, false);
 				return kr_ok();
 			}
 			// Key matched but none of the condition variants;

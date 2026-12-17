@@ -65,10 +65,7 @@ static const uint8_t UUID_OK2_BIN[KR_UUID_BYTES] = {
 	0xdd,0xdd, 0xff,0xff,0xff,0xff,0xff,0xff,
 };
 
-static const uint8_t UUID_ABSENT[KR_UUID_BYTES] = {
-	0xff,0xff,0xff,0xff, 0xff,0xff, 0xff,0xff,
-	0xff,0xff, 0xff,0xff,0xff,0xff,0xff,0xff,
-};
+#define UUID_ABSENT "ffffffff-ffff-ffff-ffff-ffffffffffff"
 
 #define UUID_A "11111111-1111-1111-1111-111111111111"
 static const uint8_t UUID_A_BIN[KR_UUID_BYTES] = {
@@ -86,6 +83,24 @@ static void test_uuids_valid(void **state)
 	struct doh_whitelist_state *s = *state;		
 	write_content(s->fd1, UUID_OK "\n" UUID_OK2 "\n");
 	assert_int_equal(kr_view_load_uuids(s->path1, "refuse"), 0);
+
+	// OK pairs - we check parsing for them.
+	struct {
+		const char *txt;
+		const uint8_t *bytes;
+	} ok_pairs[] = {
+		{UUID_OK, UUID_OK_BIN},
+		{UUID_OK2, UUID_OK2_BIN},
+		{UUID_OK2, UUID_OK2_BIN},
+		{UUID_A, UUID_A_BIN},
+		{UUID_B, UUID_B_BIN},
+	};
+	const int len = sizeof(ok_pairs) / sizeof(*ok_pairs);
+	for (int i = 0; i < len; ++i) {
+		uint8_t bytes[KR_UUID_BYTES] = { 0 };
+		assert_int_equal(kr_uuid_parse(ok_pairs[i].txt, bytes), 0);
+		assert_memory_equal(ok_pairs[i].bytes, bytes, KR_UUID_BYTES);
+	}
 }
 
 static void test_uuids_malformed(void **state)
@@ -114,20 +129,16 @@ static void test_uuid_lookup(void **state)
 
 	knot_db_val_t val;
 
-	assert_int_equal(kr_view_uuid_select_action(UUID_OK_BIN, &val), 0);
+	assert_int_equal(kr_view_uuid_select_action(UUID_OK, &val), 0);
 	assert_int_equal(val.len, sizeof(ACTION) - 1);
 	assert_memory_equal(val.data, ACTION, val.len);
 
-	assert_int_equal(kr_view_uuid_select_action(UUID_OK2_BIN, &val), 0);
+	assert_int_equal(kr_view_uuid_select_action(UUID_OK2, &val), 0);
 	assert_memory_equal(val.data, ACTION, val.len);
 
-	static const char DENY[] = "policy.REFUSE";
-	assert_int_equal(kr_view_uuid_select_action(UUID_ABSENT, &val), 0);
-	assert_int_equal(val.len, sizeof(DENY) - 1);
-	assert_memory_equal(val.data, DENY, val.len);
+	assert_int_equal(kr_view_uuid_select_action(UUID_ABSENT, &val), kr_error(ENOENT));
 
-	assert_int_equal(kr_view_uuid_select_action(NULL, &val), 0);
-	assert_memory_equal(val.data, DENY, val.len);
+	assert_int_equal(kr_view_uuid_select_action(NULL, &val), kr_error(EINVAL));
 }
 
 static void test_two_files_distinct_actions(void **state)
@@ -142,11 +153,11 @@ static void test_two_files_distinct_actions(void **state)
 	assert_int_equal(kr_view_load_uuids(s->path2, ACT_B), 0);
 
 	knot_db_val_t val;
-	assert_int_equal(kr_view_uuid_select_action(UUID_A_BIN, &val), 0);
+	assert_int_equal(kr_view_uuid_select_action(UUID_A, &val), 0);
 	assert_memory_equal(val.data, ACT_A, val.len);
 	assert_int_equal(val.len, sizeof(ACT_A) - 1);
 
-	assert_int_equal(kr_view_uuid_select_action(UUID_B_BIN, &val), 0);
+	assert_int_equal(kr_view_uuid_select_action(UUID_B, &val), 0);
 	assert_memory_equal(val.data, ACT_B, val.len);
 }
 
@@ -161,15 +172,15 @@ static void test_duplicate_uuid_across_files(void **state)
 	assert_int_equal(kr_view_load_uuids(s->path2, ACT_B), 0);
 
 	knot_db_val_t val;
-	assert_int_equal(kr_view_uuid_select_action(UUID_A_BIN, &val), 0);
-	assert_memory_equal(val.data, ACT_A, val.len);
+	assert_int_equal(kr_view_uuid_select_action(UUID_A, &val), 0);
+	assert_memory_equal(val.data, ACT_B, val.len); // later one wins
 }
 
 static void test_uuids_file_formatting(void **state)
 {
 	struct doh_whitelist_state *s = *state;		
 	static const struct { const char *content; bool ok; } cases[] = {
-		{ "", false },
+		{ "", true }, // empty file is OK-ish now
 		{ UUID_OK, true },
 		{ UUID_OK "\r\n", true },
 		{ "\n\n" UUID_OK "\n", true },
@@ -183,11 +194,9 @@ static void test_uuids_file_formatting(void **state)
 		assert_int_equal(create_files(s), 0);
 		write_content(s->fd1, cases[i].content);
 		if (cases[i].ok) {
-			assert_int_equal(kr_view_load_uuids(s->path1, 
-						"allow"), 0);
+			assert_int_equal(kr_view_load_uuids(s->path1, "allow"), 0);
 		} else {
-			assert_int_not_equal(kr_view_load_uuids(s->path1,
-						"allow"), 0);
+			assert_int_not_equal(kr_view_load_uuids(s->path1, "allow"), 0);
 		}
 	}
 }

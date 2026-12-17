@@ -86,7 +86,6 @@ def test_tags_answer_exclusive(cfg):
 @pytest.mark.parametrize(
     "extra",
     [
-        {"answer": "allow"},
         {"subnets": ["10.0.0.0/8"]},
     ],
 )
@@ -95,14 +94,6 @@ def test_uuid_file_conflicts(tmp_path, extra):
     f.write_text("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\n")
     with pytest.raises((DataValidationError, ValueError)):
         ViewSchema({"uuid-file": str(f), **extra})
-
-
-def test_uuid_file_without_tags_defaults_to_allow(uuid_file):
-    """A uuid-file view with no tags whitelists its UUIDs with no extra policy."""
-    view = ViewSchema({"uuid-file": str(uuid_file)})
-    assert view.tags is None
-    out = template_from_str(VIEWS_TMPL).render(cfg={"views": [view]})
-    assert "policy.TAGS_ASSIGN({})" in out
 
 
 @pytest.mark.parametrize(
@@ -121,7 +112,7 @@ def test_mixed_views(tmp_path):
     f = tmp_path / "u.txt"
     f.write_text("x\n")
     views = [
-        ViewSchema({"uuid-file": str(f)}),
+        ViewSchema({"uuid-file": str(f), "answer": "allow"}),
         ViewSchema({"subnets": ["10.0.0.0/8"], "answer": "refused"}),
     ]
     out = template_from_str(VIEWS_TMPL).render(cfg={"views": views})

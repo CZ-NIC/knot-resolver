@@ -28,7 +28,7 @@ class ViewSchema(ConfigSchema):
     ---
     subnets: Identifies the client based on his subnet.  Rule with more precise subnet takes priority.
     dst_subnet: Destination subnet, as an additional condition.
-    uuid_file: File containing uuids used to whitelist users querying over DoH. Applied to all subnets.
+    uuid_file: File containing uuids used to allow users querying over DoH.
     protocols: Transport protocol, as an additional condition.
     tags: Tags to link with other policy rules.
     tags_audit: Internal/tentative.  Additional tags for auditing of policy rules in dnstap output.
@@ -46,16 +46,19 @@ class ViewSchema(ConfigSchema):
     options: ViewOptionsSchema = ViewOptionsSchema()
 
     def _validate(self) -> None:
+        # subnets
+        if self.subnets is None and self.uuid_file is None:
+            raise ValueError("'subnets' is required unless 'uuid-file' is configured")
+        # uuid_file can't do much right now
         if self.uuid_file is not None:
-            if self.subnets:
+            if self.subnets is not None:
                 raise ValueError("'subnets' cannot be configured alongside uuid-file")
-            # TODO: Replace if the answer option is ever required
-            # if bool(self.tags) == bool(self.answer):
-            #     raise ValueError("exactly one of 'tags' and 'answer' must be configured")
-            if self.answer:
-                raise ValueError("'answer' is currently not configurable for 'uuid-file'")
-        else:
-            if not self.subnets:
-                raise ValueError("'subnets' is required unless 'uuid-file' is configured")
-            if bool(self.tags) == bool(self.answer):
-                raise ValueError("exactly one of 'tags' and 'answer' must be configured")
+            if self.dst_subnet is not None:
+                raise ValueError("'dst_subnet' cannot be configured alongside uuid-file")
+            if self.protocols is not None and self.protocols != [ "doh" ]:
+                raise ValueError("'protocols' cannot be modified alongside uuid-file")
+            if self.options != ViewOptionsSchema():
+                raise ValueError("'options' cannot be modified alongside uuid-file")
+        # tags/answer
+        if bool(self.tags) == bool(self.answer):
+            raise ValueError("exactly one of 'tags' and 'answer' must be configured")
