@@ -36,6 +36,8 @@ const kr_rule_opts_t KR_RULE_OPTS_DEFAULT = { .score = KR_RULE_SCORE_DEFAULT, /*
 	-> zone-like apex (on the given name)
     - KEY_VIEW_SRC4 or KEY_VIEW_SRC6 + subnet_encode()
 	-> conditions + action-rule string; see kr_view_insert_action()
+    - KEY_RULE_ANS4 or KEY_RULE_ANS6 + subnet_encode()
+	-> conditions + rule-action unsigned int; see kr_rule_prefix_insert_action()
  */
 
 /*const*/ char RULESET_DEFAULT[] = "d";
@@ -45,6 +47,9 @@ static const uint8_t KEY_ZONELIKE_A [1] = "a";
 
 static const uint8_t KEY_VIEW_SRC4[1] = "4";
 static const uint8_t KEY_VIEW_SRC6[1] = "6";
+
+static const uint8_t KEY_RULE_ANS4[1] = "i";
+static const uint8_t KEY_RULE_ANS6[1] = "k";
 
 
 /// Returns for functions below: RET_ANSWERED, RET_CONTINUE, negative error codes for bugs
@@ -62,6 +67,8 @@ static int answer_zla_dname(val_zla_type_t type, struct kr_query *qry, knot_pkt_
 				knot_db_val_t zla_lf, uint32_t ttl, knot_db_val_t *val);
 static int answer_zla_redirect(struct kr_query *qry, knot_pkt_t *pkt, const char *ruleset_name,
 				knot_db_val_t zla_lf, uint32_t ttl);
+static int subnet_encode(const struct sockaddr *addr, int sub_len,
+		uint8_t buf[32]);
 
 // LATER: doing tag_names_default() and kr_rule_tag_add() inside a RW transaction would be better.
 static int tag_names_default(void)
@@ -1198,6 +1205,58 @@ static void log_action(const struct kr_request *req, knot_db_val_t act)
 	VERBOSE_MSG(req->rplan.initial, "=> view selected action: %s\n", act_0t);
 }
 
+static void log_ip_action(const struct kr_request *req, uint8_t a)
+{
+	static const char *rule_strs[] = {
+		"REFUSED", "NXDOMAIN", "NODATA", "PASSTHRU", "DROP", "TCP_ONLY",
+	};
+	if (!kr_log_is_debug(RULES, req)
+			|| a >= sizeof(rule_strs) / sizeof(rule_strs[0]))
+		return; 
+	VERBOSE_MSG(req->rplan.initial, "=> rules selected action: %s\n",
+			rule_strs[a]);
+}
+
+
+int kr_rule_prefix_insert_action(const struct sockaddr *addr, int sub_len,
+		kr_rule_ip_action_t action, kr_rule_tags_t tags, kr_rule_opts_t opts)
+{
+	ENSURE_the_rules;
+	uint8_t key_data[KEY_MAXLEN];
+	knot_db_val_t key;
+	key.data = &key_data[KEY_RULESET_MAXLEN];
+	int len = subnet_encode(addr, sub_len, key.data);
+	if (len < 0)
+		return len;
+
+	key.len = len;
+	switch (addr->sa_family) {
+		case AF_INET:  KEY_PREPEND(key, KEY_RULE_ANS4); break;
+		case AF_INET6: KEY_PREPEND(key, KEY_RULE_ANS6); break;
+		default: return kr_error(EINVAL);
+	}
+
+	const size_t rsp_len = strlen(RULESET_DEFAULT);
+	key.data -= rsp_len;
+	key.len += rsp_len;
+	memcpy(key.data, RULESET_DEFAULT, rsp_len);
+
+	if (action > UINT8_MAX)
+		return kr_error(EINVAL);
+	const uint8_t rc8 = action;
+
+	uint8_t buf[sizeof(tags) + sizeof(opts) + sizeof(rc8)];
+	uint8_t *data = buf;
+	memcpy(data, &tags, sizeof(tags));
+	data += sizeof(tags);
+	memcpy(data, &opts, sizeof(opts));
+	data += sizeof(opts);
+	memcpy(data, &rc8, sizeof(rc8));
+
+	knot_db_val_t val = { .data = buf, .len = sizeof(buf) };
+	return ruledb_op(write, &key, &val, 1);
+}
+
 int kr_view_select_action(const struct kr_request *req, knot_db_val_t *selected)
 {
 	kr_require(the_rules);
@@ -1302,6 +1361,101 @@ int kr_view_select_action(const struct kr_request *req, knot_db_val_t *selected)
 			// we may still get a match with a wider subnet rule -> continue.
 			// LATER(optim.): it's possible that something could be made
 			//   somewhat faster in this various jumping around keys.
+		}
+	}
+	return kr_error(ENOENT);
+}
+
+int kr_rule_prefix_select_action(const struct kr_request *req,
+		const struct sockaddr *address, uint8_t *selected)
+{
+	kr_require(the_rules);
+	const struct sockaddr * const addr = address;
+	if (!addr) return kr_error(ENOENT); // internal request; LATER: act somehow?
+
+	// Init the addr-based part of key; it's pretty static.
+	uint8_t key_data[KEY_MAXLEN];
+	knot_db_val_t key;
+	key.data = &key_data[KEY_RULESET_MAXLEN];
+	key.len = subnet_encode(addr, kr_inaddr_len(addr) * 8, key.data);
+	switch (kr_inaddr_family(addr)) {
+		case AF_INET:  KEY_PREPEND(key, KEY_RULE_ANS4);  break;
+		case AF_INET6: KEY_PREPEND(key, KEY_RULE_ANS6);  break;
+		default:       kr_assert(false);  return kr_error(EINVAL);
+	}
+
+	int ret;
+
+	// Init code for managing the ruleset part of the key.
+	// LATER(optim.): we might cache the ruleset list a bit
+	uint8_t * const key_data_ruleset_end = key.data;
+	uint8_t * const key_data_end = key.data + key.len;
+	knot_db_val_t rulesets = { NULL, 0 };
+	{
+		uint8_t key_rs[] = "\0rulesets";
+		knot_db_val_t key_rsk = { .data = key_rs, .len = sizeof(key_rs) };
+		ret = ruledb_op(read, &key_rsk, &rulesets, 1);
+	}
+	if (ret != 0)
+		return ret; // including ENOENT: no rulesets -> no rule used
+	const char *rulesets_str = rulesets.data;
+
+	// Iterate over all rulesets.
+	while (rulesets.len > 0) {
+		{ // Write ruleset-specific prefix of the key.
+			const size_t rsp_len = strnlen(rulesets_str, rulesets.len);
+			kr_require(rsp_len <= KEY_RULESET_MAXLEN - 1);
+			key.data = key_data_ruleset_end - rsp_len;
+			key.len = key_data_end - (uint8_t *)key.data;
+			memcpy(key.data, rulesets_str, rsp_len);
+			rulesets_str += rsp_len + 1;
+			rulesets.len -= rsp_len + 1;
+		}
+
+		static_assert(sizeof(KEY_VIEW_SRC4) == sizeof(KEY_VIEW_SRC6),
+				"bad combination of constants");
+		const size_t addr_start_i = key_data_ruleset_end + sizeof(KEY_VIEW_SRC4)
+					- (const uint8_t *)key.data;
+
+		knot_db_val_t key_leq = key;
+		knot_db_val_t val;
+		ret = ruledb_op(read_leq, &key_leq, &val);
+		for (; true; ret = ruledb_op(read_less, &key_leq, &val)) {
+			if (ret == -ENOENT) break;
+			if (ret < 0) return kr_error(ret);
+			if (ret > 0) { // found a previous key
+				ssize_t i = key_common_prefix(key, key_leq);
+				if (i < addr_start_i) // no suitable key can exist in DB
+					break;
+				if (i != key_leq.len) {
+					if (kr_fails_assert(i < key.len && i < key_leq.len))
+						break;
+					if (!subnet_is_prefix(((uint8_t *)key_leq.data)[i],
+							      ((uint8_t *)key.data)[i])) {
+						// the key doesn't match
+						// We can shorten the key to potentially
+						// speed up by skipping over whole subtrees.
+						key_leq.len = i + 1;
+						continue;
+					}
+				}
+			}
+
+			for (ret = ruledb_op(it_first, &key_leq, &val);
+					ret == 0;
+					ret = ruledb_op(it_next, &val)) {
+				if (!kr_rule_consume_tags(&val, req))
+					continue;
+				kr_rule_opts_t opts;
+				if (deserialize_fails_assert(&val, &opts))
+					continue;
+				/* Shouldn't be possible, but lets be safe */
+				if (unlikely(!val.data || val.len != sizeof(uint8_t)))
+					continue;
+				memcpy(selected, val.data, val.len);
+				log_ip_action(req, *selected);
+				return kr_ok();
+			}
 		}
 	}
 	return kr_error(ENOENT);

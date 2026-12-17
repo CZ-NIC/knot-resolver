@@ -59,6 +59,20 @@ static inline int map_log_level(uint8_t ll)
 	return LOG_DEBUG; // shouldn't happen
 }
 
+/** Action of an RPZ rpz-ip rule; stored as one byte in the rule DB. */
+typedef enum {
+	KR_RULE_IP_REFUSED = 0,	/* Currently the only RCODE used. Mapped onto
+				   CNAME ., rpz-ip rules containing other
+				   CNAME-right-side than '.' are ignored
+				   This rule is not accessible from rpz unless
+				   hardcoded in zonefile.c::process_record */
+	KR_RULE_IP_NXDOMAIN,	/* CNAME . */
+	KR_RULE_IP_NODATA,	/* CNAME *. */
+	KR_RULE_IP_PASSTHRU,	/* CNAME rpz-passthru. */
+	KR_RULE_IP_DROP,	/* CNAME rpz-drop. */
+	KR_RULE_IP_TCP_ONLY,	/* CNAME rpz-tcp-only. */
+} kr_rule_ip_action_t;
+
 /** Open the rule DB.
  *
  * You can call this to override the path or size (NULL/0 -> default)
@@ -286,3 +300,11 @@ KR_EXPORT
 int kr_rule_forward(const knot_dname_t *apex, kr_rule_fwd_flags_t flags,
 			const struct sockaddr * targets[]);
 
+/** Insert IP prefix rule. */
+KR_EXPORT
+int kr_rule_prefix_insert_action(const struct sockaddr *addr, int bitlen,
+		kr_rule_ip_action_t action, kr_rule_tags_t tags, kr_rule_opts_t opts);
+
+KR_EXPORT
+int kr_rule_prefix_select_action(const struct kr_request *req,
+		const struct sockaddr *addr, uint8_t *selected);
