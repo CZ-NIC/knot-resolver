@@ -8,8 +8,8 @@ from pathlib import Path
 from pwd import getpwnam, getpwuid
 from typing import Any, Dict, Tuple, Type, TypeVar
 
-from knot_resolver.constants import KRES_GROUP, KRES_USER
 from knot_resolver.datamodel.globals import get_permissions_default, get_resolve_root, get_strict_validation
+from knot_resolver.defaults import KRES_GROUP, KRES_USER
 from knot_resolver.utils.modeling.base_value_type import BaseValueType
 
 logger = logging.getLogger(__name__)

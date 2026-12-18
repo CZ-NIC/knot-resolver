@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from knot_resolver import __version__
-from knot_resolver.constants import KRES_CONFIG_FILE_DEFAULT
+from knot_resolver.defaults import KRES_CONFIG_FILE_DEFAULT
 
 
 # TODO(amrazek): Use also dataclass(slots=True) once

@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING, Any
 from knot_resolver.client.args import KresClientArgs
 from knot_resolver.client.command import KresClientCommand
 from knot_resolver.client.completion import CompletionWords, comp_get_words
-from knot_resolver.constants import KRES_CONFIG_FILE_DEFAULT
 from knot_resolver.datamodel import KresConfig
 from knot_resolver.datamodel.globals import Context, reset_global_validation_context, set_global_validation_context
+from knot_resolver.defaults import KRES_CONFIG_FILE_DEFAULT
 from knot_resolver.utils.modeling import try_to_parse
 from knot_resolver.utils.modeling.exceptions import DataParsingError, DataValidationError
 from knot_resolver.utils.modeling.parsing import data_combine

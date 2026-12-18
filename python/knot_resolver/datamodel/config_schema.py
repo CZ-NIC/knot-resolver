@@ -6,7 +6,6 @@ from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 
 from knot_resolver import __version__
 from knot_resolver.capabilities import SUPPORTS_WORKERS
-from knot_resolver.constants import KRES_API_SOCKET_FILE_DEFAULT, KRES_RUN_DIR_DEFAULT
 from knot_resolver.datamodel.cache_schema import CacheSchema
 from knot_resolver.datamodel.defer_schema import DeferSchema
 from knot_resolver.datamodel.dns64_schema import Dns64Schema
@@ -24,6 +23,7 @@ from knot_resolver.datamodel.rate_limiting_schema import RateLimitingSchema
 from knot_resolver.datamodel.templates import LOADER_CONFIG_TEMPLATE, WORKER_CONFIG_TEMPLATE
 from knot_resolver.datamodel.types import EscapedStr, IntPositive, WritableDir
 from knot_resolver.datamodel.view_schema import ViewSchema
+from knot_resolver.defaults import KRES_MANAGEMENT_UNIX_SOCKET_DEFAULT, KRES_RUNDIR_DEFAULT
 from knot_resolver.utils.modeling import ConfigSchema
 from knot_resolver.utils.modeling.base_schema import lazy_default
 from knot_resolver.utils.modeling.exceptions import AggregateDataValidationError, DataValidationError
@@ -118,9 +118,9 @@ class KresConfig(ConfigSchema):
         version: int = 1
         nsid: Optional[EscapedStr] = None
         hostname: Optional[EscapedStr] = None
-        rundir: WritableDir = lazy_default(WritableDir, str(KRES_RUN_DIR_DEFAULT))
+        rundir: WritableDir = lazy_default(WritableDir, str(KRES_RUNDIR_DEFAULT))
         workers: Union[Literal["auto"], IntPositive] = IntPositive(1)
-        management: ManagementSchema = lazy_default(ManagementSchema, {"unix-socket": str(KRES_API_SOCKET_FILE_DEFAULT)})
+        management: ManagementSchema = lazy_default(ManagementSchema, {"unix-socket": str(KRES_MANAGEMENT_UNIX_SOCKET_DEFAULT)})
         options: OptionsSchema = OptionsSchema()
         network: NetworkSchema = NetworkSchema()
         views: Optional[List[ViewSchema]] = None
@@ -261,7 +261,7 @@ def get_rundir_without_validation(data: Dict[str, Any]) -> WritableDir:
     Attempts a dir validation to produce a good error message.
     Used for initial manager startup.
     """
-    return WritableDir(data["rundir"] if "rundir" in data else str(KRES_RUN_DIR_DEFAULT), object_path="/rundir")
+    return WritableDir(data["rundir"] if "rundir" in data else str(KRES_RUNDIR_DEFAULT), object_path="/rundir")
 
 
 def kres_config_json_schema() -> Dict[str, Any]:

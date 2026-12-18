@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from knot_resolver import __version__
-from knot_resolver.constants import KRES_CONFIG_FILE_DEFAULT
+from knot_resolver.defaults import KRES_CONFIG_FILE_DEFAULT
 
 from . import commands
 

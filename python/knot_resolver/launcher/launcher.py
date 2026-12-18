@@ -8,11 +8,11 @@ from typing import TYPE_CHECKING, Any
 
 from knot_resolver import __version__
 from knot_resolver.common.logging import get_logger, reconfigure_logging
-from knot_resolver.constants import KRES_USER
 from knot_resolver.controller import SupervisordController
 from knot_resolver.controller.exceptions import ControllerError
 from knot_resolver.datamodel.config_schema import KresConfig, get_rundir_without_validation
 from knot_resolver.datamodel.globals import Context, set_global_validation_context
+from knot_resolver.defaults import KRES_USER
 from knot_resolver.exceptions import KresError
 from knot_resolver.manager.server import load_raw_config
 from knot_resolver.platform import IS_LINUX
