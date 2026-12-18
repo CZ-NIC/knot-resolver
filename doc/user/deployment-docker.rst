@@ -14,10 +14,19 @@ Knot Resolver official Docker image can be found at `Docker Hub <https://hub.doc
 First you can try running the container in interactive mode.
 
 .. code-block:: bash
+    
+    $ docker run --rm -it \
+        --network host \
+        --cap-drop=ALL \
+        --cap-add=NET_BIND_SERVICE \
+        docker.io/cznic/knot-resolver
 
-    $ docker run --rm -ti --network host docker.io/cznic/knot-resolver
+The container runs as an unprivileged ``knot-resolver`` user.
+The ``NET_BIND_SERVICE`` Linux capability is required to bind to privileged ports (such as DNS port 53, DoT port 853 and DoH port 443).
+For security reasons, all other Linux capabilities are dropped by default. This is sufficient for standard Knot Resolver deployments.
+Specialized features, such as XDP-based DNS serving, may require additional capabilities.
 
-For more robust deployments you will also probably need to configure network, for that see `Docker networking <https://docs.docker.com/engine/network/>`_.
+For more robust deployments, you will also probably need to configure networking. For that, see Docker networking <https://docs.docker.com/engine/network/>_.
 
 Now you can try sending a query to the resolver using `kdig <https://www.knot-dns.cz/docs/latest/html/man_kdig.html>`_.
 

@@ -22,15 +22,6 @@ RUN cd /source && \
     git config --global user.name "Docker Build" && \
     git config --global user.email docker-build@knot-resolver && \
     \
-    # Replace 'knot-resolver' user and group with 'root'
-    # in meson_options.tx and python/knot_resolver/constants.py.
-    # This is needed for the file/directory permissions validation
-    # and then for the proper functioning of the resolver.
-    sed s/knot-resolver/root/g -i meson_options.txt && \
-    sed 's/USER.*/USER = "root"/g' -i python/knot_resolver/constants.py && \
-    sed 's/GROUP.*/GROUP = "root"/g' -i python/knot_resolver/constants.py && \
-    git commit -a -m TMP && \
-    \
     /root/.local/bin/apkg build-dep -y && \
     /root/.local/bin/apkg build
 
@@ -38,7 +29,18 @@ RUN cd /source && \
 FROM debian:13-slim AS runtime
 
 RUN apt-get update -qq && \
-    apt-get -qqq -y install apt-transport-https ca-certificates
+    apt-get -qqq -y install --no-install-recommends \
+        adduser \
+        apt-transport-https \
+        ca-certificates \
+        libcap2-bin \
+        util-linux && \
+    rm -rf /var/lib/apt/lists/*
+
+# Create dedicated user and group
+RUN addgroup --system knot-resolver && \
+    adduser --system --no-create-home \
+        --ingroup knot-resolver knot-resolver
 
 COPY --from=build \
     usr/share/keyrings/cznic-labs-pkg.gpg \
@@ -60,6 +62,7 @@ RUN apt-get install -y /pkg/*/*.deb && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
+# Copy default configuration (read-only, owned by root)
 COPY etc/config/config.example.docker.yaml /etc/knot-resolver/config.yaml
 
 LABEL cz.knot-resolver.vendor="CZ.NIC"
@@ -68,16 +71,19 @@ LABEL maintainer="knot-resolver-users@lists.nic.cz"
 # Export plain DNS, DoT, DoH and management interface
 EXPOSE 53/udp 53/tcp 443/tcp 853/tcp 5000/tcp
 
-# Prepare shared config
-VOLUME /etc/knot-resolver
-# Prepare shared cache
-VOLUME /var/cache/knot-resolver
-
 # prepare directories
-RUN install -d -o root -g root -m 0750 \
+RUN install -d -o knot-resolver -g knot-resolver -m 0750 \
     /var/lib/knot-resolver \
     /var/cache/knot-resolver \
     /run/knot-resolver
+    
+# Prepare shared volumes
+VOLUME /etc/knot-resolver
+VOLUME /var/cache/knot-resolver
+
+RUN setcap 'cap_net_bind_service=+ep' "$(command -v kresd)"
+
+USER knot-resolver:knot-resolver
 
 ENTRYPOINT ["/usr/bin/knot-resolver"]
 CMD ["-c", "/etc/knot-resolver/config.yaml"]
