@@ -702,7 +702,7 @@ static int cdb_clear(kr_cdb_pt db, struct kr_cdb_stats *stats, const size_t maps
 	/* We acquired lockfile.  Now find whether *.mdb are what we have open now.
 	 * If they are not we don't want to remove them; most likely they have been
 	 * cleaned by another instance. */
-	ret = cdb_check_health(db, false, stats);
+	ret = cdb_check_health(db, stats, false);
 	if (ret != 0) {
 		if (ret == 1) // file changed and reopened successfully
 			ret = kr_ok();
