@@ -74,7 +74,7 @@ os.remove(tmp_ruledb_dir .. '/lock.mdb')
 os.remove('ruledb/data.mdb')
 os.remove('ruledb/lock.mdb')
 -- os.execute isn't nice, but a normal os.rename() / rename.2 won't work here.
-assert(os.execute('mv "' .. tmp_ruledb_dir .. '/data.mdb" ./ruledb/data.mdb') == 0)
+assert(os.execute('mkdir -p ./ruledb; mv "' .. tmp_ruledb_dir .. '/data.mdb" ./ruledb/data.mdb') == 0)
 {% endif %}
 
 -- exit policy-loader properly
