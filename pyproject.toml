@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "knot-resolver"
 dynamic = ["version"]
 description = "Knot Resolver Manager - a Python program that automatically manages the other components of the resolver"
-license = { file = "COPYING" }
+license = "GPL-3.0-or-later"
 requires-python = ">=3.9,<4.0"
 maintainers = [
     { name = "Knot Resolver team", email = "knot-resolver@labs.nic.cz" },
