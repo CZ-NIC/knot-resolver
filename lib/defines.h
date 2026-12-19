@@ -83,7 +83,7 @@ const char * kr_strerror(int e)
 #define KR_DNS_TLS_PORT 853
 #define KR_DNS_DOQ_PORT 853
 #define KR_EDNS_VERSION 0
-#define KR_EDNS_PAYLOAD 1232 /* Default UDP payload; see https://www.dnsflagday.net/2020/ */
+#define KR_EDNS_PAYLOAD 1400 /* Default UDP payload; see RFC 9715 */
 #define KR_CACHE_DEFAULT_TTL_MIN (5) /* avoid bursts of queries */
 #define KR_CACHE_DEFAULT_TTL_MAX (1 * 24 * 3600) /* one day seems enough; fits prefill module */
 

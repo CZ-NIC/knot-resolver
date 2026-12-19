@@ -32,8 +32,8 @@ class EdnsBufferSizeSchema(ConfigSchema):
     downstream: Maximum EDNS downstream (towards clients) payload size for communication.
     """
 
-    upstream: SizeUnit = SizeUnit("1232B")
-    downstream: SizeUnit = SizeUnit("1232B")
+    upstream: SizeUnit = SizeUnit("1400B")
+    downstream: SizeUnit = SizeUnit("1400B")
 
 
 class AddressRenumberingSchema(ConfigSchema):

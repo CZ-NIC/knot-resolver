@@ -13,24 +13,26 @@ Default values should not be changed except for very special cases.
 
    .. option:: upstream <size B|K|M|G>
 
-      :default: 1232B
+      :default: 1400B
 
    .. option:: downstream <size B|K|M|G>
 
-      :default: 1232B
+      :default: 1400B
 
-   Default 1232 bytes was chosen to minimize risk of `issues caused by IP fragmentation <https://blog.apnic.net/2019/07/12/its-time-to-consider-avoiding-ip-fragmentation-in-the-dns/>`_.
-   Further details can be found at `DNS Flag Day 2020 <https://www.dnsflagday.net/2020/>`_ web site.
-
-   Minimal value allowed by standard :rfc:`6891` is 512 bytes, which is equal to DNS packet size without Extension Mechanisms for DNS.
-   Value 1220 bytes is minimum size required by DNSSEC standard :rfc:`4035`.
+   1400 bytes is the default taken from :rfc:`9715`.
+   It is a tradeoff considering risks around IP fragmentation.
+   
+   Older references around this:
+    - `issues caused by IP fragmentation <https://blog.apnic.net/2019/07/12/its-time-to-consider-avoiding-ip-fragmentation-in-the-dns/>`_
+    - `DNS Flag Day 2020 <https://www.dnsflagday.net/2020/>`_
+    - Minimal value allowed by standard :rfc:`6891` is 512 bytes, which is equal to DNS packet size without Extension Mechanisms for DNS. Value 1220 bytes is minimum size required by DNSSEC standard :rfc:`4035`.
 
    .. code-block:: yaml
 
       network:
         edns-buffer-size:
           upstream: 4096B
-          downstream: 1232B
+          downstream: 1400B
 
 .. .. include:: ../modules/workarounds/README.rst
 

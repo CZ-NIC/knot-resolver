@@ -3,6 +3,7 @@ Knot Resolver 6.6.0 (2026-1m-dd)
 
 Improvements
 ------------
+- increase the default UDP size limit from 1232 to 1400 (!1962)
 - Added option in the declarative configuration model (YAML).
   - /workers-auto-max: limit the number of workers when /workers is set to 'auto' (!1950)
 

@@ -211,18 +211,18 @@
                             "type": "string",
                             "pattern": "^(\\d+)(B|K|M|G)$",
                             "description": "Maximum EDNS upstream (towards other DNS servers) payload size.",
-                            "default": "1232B"
+                            "default": "1400B"
                         },
                         "downstream": {
                             "type": "string",
                             "pattern": "^(\\d+)(B|K|M|G)$",
                             "description": "Maximum EDNS downstream (towards clients) payload size for communication.",
-                            "default": "1232B"
+                            "default": "1400B"
                         }
                     },
                     "default": {
-                        "upstream": "1232B",
-                        "downstream": "1232B"
+                        "upstream": "1400B",
+                        "downstream": "1400B"
                     }
                 },
                 "address-renumbering": {
@@ -511,8 +511,8 @@
                 "tcp_pipeline": 100,
                 "edns_tcp_keepalive": true,
                 "edns_buffer_size": {
-                    "upstream": "1232B",
-                    "downstream": "1232B"
+                    "upstream": "1400B",
+                    "downstream": "1400B"
                 },
                 "address_renumbering": null,
                 "tls": {
