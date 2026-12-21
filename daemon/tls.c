@@ -81,16 +81,20 @@ static struct tls_credentials *tls_credentials_reserve(struct tls_credentials *t
  * OS defaults are taken into account, e.g. on Red Hat family there's
  * /etc/crypto-policies/back-ends/gnutls.config and update-crypto-policies tool.
  */
-static int kres_gnutls_set_priority(gnutls_session_t session) {
+gnutls_priority_t priority_cache;
+static int kres_gnutls_priority_init(void) {
 	static const char * const extra_prio =
 		"-VERS-TLS1.0:-VERS-TLS1.1:-VERS-SSL3.0:-ARCFOUR-128:-COMP-ALL:+COMP-NULL";
 	const char *errpos = NULL;
-	int err = gnutls_set_default_priority_append(session, extra_prio, &errpos, 0);
+	int err = gnutls_priority_init2(&priority_cache, extra_prio, &errpos, GNUTLS_PRIORITY_INIT_DEF_APPEND);
 	if (err != GNUTLS_E_SUCCESS) {
-		kr_log_error(TLS, "setting priority '%s' failed at character %zd (...'%s') with %s (%d)\n",
+		kr_log_error(TLS, "initializing priority '%s' failed at character %zd (...'%s') with %s (%d)\n",
 			     extra_prio, errpos - extra_prio, errpos, gnutls_strerror_name(err), err);
 	}
 	return err;
+}
+static int kres_gnutls_priority_set(gnutls_session_t session) {
+	return gnutls_priority_set(session, priority_cache);
 }
 
 static ssize_t kres_gnutls_pull(gnutls_transport_ptr_t h, void *buf, size_t len)
@@ -968,7 +972,7 @@ static int pl_tls_sess_server_init(struct session2 *session,
 		return ret;
 	}
 
-	ret = kres_gnutls_set_priority(tls->tls_session);
+	ret = kres_gnutls_priority_set(tls->tls_session);
 	if (ret != GNUTLS_E_SUCCESS) {
 		pl_tls_sess_data_deinit(tls);
 		return ret;
@@ -1025,7 +1029,7 @@ static int pl_tls_sess_client_init(struct session2 *session,
 		return ret;
 	}
 
-	ret = kres_gnutls_set_priority(tls->tls_session);
+	ret = kres_gnutls_priority_set(tls->tls_session);
 	if (ret != GNUTLS_E_SUCCESS) {
 		pl_tls_sess_data_deinit(tls);
 		return ret;
@@ -1380,6 +1384,8 @@ static void tls_protolayers_init(void)
 		.event_wrap = pl_tls_event_wrap,
 		.request_init = pl_tls_request_init
 	};
+	int ret = kres_gnutls_priority_init();
+	kr_require(ret == GNUTLS_E_SUCCESS);
 }
 
 #undef VERBOSE_MSG
