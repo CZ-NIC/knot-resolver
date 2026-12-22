@@ -511,11 +511,15 @@ static void protolayer_payload_ensure_long_lived(struct protolayer_iter_ctx *ctx
 	if (kr_fails_assert(buf_len))
 		return;
 
-	void *buf = mm_alloc(&ctx->pool, buf_len);
+	struct wire_buf wb = { .max_size = buf_len };
+	wire_buf_free_space_reserve(&wb, buf_len);
+	void *buf = wire_buf_data(&wb);
 	kr_require(buf);
 	protolayer_payload_copy(buf, &ctx->payload, buf_len);
+	wire_buf_consume(&wb, buf_len);
+	wire_buf_move(&ctx->wb, &wb);
 
-	ctx->payload = protolayer_payload_buffer(buf, buf_len, false);
+	ctx->payload = protolayer_payload_wire_buf(&ctx->wb, false);
 }
 
 /** Processes as many layers as possible synchronously, returning when either
