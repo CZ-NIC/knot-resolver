@@ -2362,7 +2362,7 @@ static enum protolayer_iter_cb_result pl_dns_stream_wrap(
 			return protolayer_break(ctx, kr_error(EMSGSIZE));
 
 		const int iovcnt = 2;
-		struct sized_iovs *siov = mm_alloc(&ctx->pool,
+		struct sized_iovs *siov = mm_alloc(&ctx->req->pool,
 				sizeof(*siov) + iovcnt * sizeof(struct iovec));
 		kr_require(siov);
 		knot_wire_write_u16(siov->nlen, ctx->payload.buffer.len);
@@ -2379,7 +2379,7 @@ static enum protolayer_iter_cb_result pl_dns_stream_wrap(
 		return protolayer_continue(ctx);
 	} else if (ctx->payload.type == PROTOLAYER_PAYLOAD_IOVEC) {
 		const int iovcnt = 1 + ctx->payload.iovec.cnt;
-		struct sized_iovs *siov = mm_alloc(&ctx->pool,
+		struct sized_iovs *siov = mm_alloc(&ctx->req->pool,
 				sizeof(*siov) + iovcnt * sizeof(struct iovec));
 		kr_require(siov);
 

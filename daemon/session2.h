@@ -361,10 +361,6 @@ struct protolayer_iter_ctx {
 	 * of the first layers in the sequence, if used, e.g. UDP PROXYv2. */
 	struct comm_info comm_storage;
 	struct comm_addr_storage comm_addr_storage;
-	/** Per-iter memory pool. Has no `free` procedure, gets freed as a whole
-	 * when the context is being destroyed. Initialized and destroyed
-	 * automatically - layers may use it to allocate memory. */
-	knot_mm_t pool;
 	/** Per-iter wire buffer used as payload storage during async processing. */
 	struct wire_buf wb;
 

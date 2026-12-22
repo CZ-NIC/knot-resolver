@@ -445,7 +445,7 @@ static int protolayer_iter_ctx_finish(struct protolayer_iter_ctx *ctx, int ret)
 		ctx->finished_cb(ret, s, ctx->comm, ctx->finished_cb_baton);
 
 	wire_buf_deinit(&ctx->wb);
-	mm_ctx_delete(&ctx->pool);
+	free(ctx);
 
 	return ret;
 }
@@ -645,9 +645,7 @@ static int session2_submit(
 			session->proto != KR_PROTO_DOQ)
 		defer_sample_start(NULL);
 
-	knot_mm_t pool = { 0 };
-	mm_ctx_mempool(&pool, 1024);
-	struct protolayer_iter_ctx *ctx = mm_alloc(&pool, session->iter_ctx_size);
+	struct protolayer_iter_ctx *ctx = malloc(session->iter_ctx_size);
 	kr_require(ctx);
 
 	VERBOSE_LOG(session,
@@ -658,7 +656,6 @@ static int session2_submit(
 			layer_ix, layer_name(session->proto, layer_ix));
 
 	*ctx = (struct protolayer_iter_ctx) {
-		.pool = pool,
 		.payload = payload,
 		.direction = direction,
 		.layer_ix = layer_ix,
