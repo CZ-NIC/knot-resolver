@@ -444,7 +444,7 @@ static int protolayer_iter_ctx_finish(struct protolayer_iter_ctx *ctx, int ret)
 	if (ctx->finished_cb)
 		ctx->finished_cb(ret, s, ctx->comm, ctx->finished_cb_baton);
 
-	wire_buf_deinit(&ctx->wb);
+	wire_buf_reset(&ctx->wb);
 	free(ctx);
 
 	return ret;
@@ -803,11 +803,14 @@ struct session2 *session2_new(enum session2_transport_type transport_type,
 		.proto = proto,
 		.iter_ctx_size = iter_ctx_size,
 		.session_size = session_size,
+
+		.wire_buf = {
+			.max_size = wire_buf_length,
+		},
 	};
 
 	memcpy(&s->layer_data, offsets, sizeof(offsets));
 	queue_init(s->waiting);
-	wire_buf_init(&s->wire_buf, wire_buf_length);
 
 	int ret = uv_timer_init(uv_default_loop(), &s->timer);
 	kr_require(!ret);
@@ -866,7 +869,7 @@ void session2_free(struct session2 *s)
 		}
 	}
 
-	wire_buf_deinit(&s->wire_buf);
+	wire_buf_reset(&s->wire_buf);
 	trie_free(s->tasks);
 	queue_deinit(s->waiting);
 	free(s);

@@ -159,7 +159,6 @@ static ssize_t kres_gnutls_pull(gnutls_transport_ptr_t h, void *buf, size_t len)
 
 				wire_buf_trim(pld->wire_buf, to_copy);
 				if (wire_buf_data_length(pld->wire_buf) == 0) {
-					wire_buf_reset(pld->wire_buf);
 					fully_consumed = true;
 				}
 			}
@@ -890,7 +889,7 @@ static int pl_tls_sess_data_deinit(struct pl_tls_sess_data *tls)
 	} else {
 		tls_credentials_release(tls->server_credentials);
 	}
-	wire_buf_deinit(&tls->unwrap_buf);
+	wire_buf_reset(&tls->unwrap_buf);
 
 	while (queue_len(tls->unwrap_queue) > 0) {
 		struct protolayer_iter_ctx *ctx = queue_head(tls->unwrap_queue);
@@ -976,7 +975,7 @@ static int pl_tls_sess_server_init(struct session2 *session,
 	}
 
 	tls->client_side = false;
-	wire_buf_init(&tls->unwrap_buf, UNWRAP_BUF_SIZE);
+	tls->unwrap_buf.max_size = UNWRAP_BUF_SIZE;
 
 	gnutls_transport_set_pull_function(tls->tls_session, kres_gnutls_pull);
 	gnutls_transport_set_vec_push_function(tls->tls_session, kres_gnutls_vec_push);
@@ -1053,7 +1052,7 @@ static int pl_tls_sess_client_init(struct session2 *session,
 	}
 
 	tls->client_side = true;
-	wire_buf_init(&tls->unwrap_buf, UNWRAP_BUF_SIZE);
+	tls->unwrap_buf.max_size = UNWRAP_BUF_SIZE;
 
 	gnutls_transport_set_pull_function(tls->tls_session, kres_gnutls_pull);
 	gnutls_transport_set_vec_push_function(tls->tls_session, kres_gnutls_vec_push);

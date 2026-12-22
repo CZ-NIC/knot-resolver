@@ -2257,9 +2257,7 @@ static int stream_discard_packet(struct session2 *session,
 	wire_buf_trim(wb, msg_size + sizeof(uint16_t));
 	*out_err = false;
 
-	if (wire_buf_data_length(wb) == 0) {
-		wire_buf_reset(wb);
-	} else if (wire_buf_data_length(wb) < KNOT_WIRE_HEADER_SIZE) {
+	if (wire_buf_data_length(wb) < KNOT_WIRE_HEADER_SIZE) {
 		wire_buf_movestart(wb);
 	}
 

@@ -893,7 +893,7 @@ static int pl_http_sess_init(struct session2 *session,
 	http->current_method = HTTP_METHOD_NONE;
 	http->uri_path = NULL;
 	http->status = HTTP_STATUS_OK;
-	wire_buf_init(&http->wire_buf, session->wire_buf.max_size);
+	http->wire_buf.max_size = session->wire_buf.max_size;
 
 	ret = nghttp2_session_server_new(&http->h2, callbacks, http);
 	if (ret < 0)
@@ -945,7 +945,7 @@ static int pl_http_sess_deinit(struct session2 *session, void *data)
 	trie_free(http->stream_write_queues);
 
 	http_cleanup_stream(http);
-	wire_buf_deinit(&http->wire_buf);
+	wire_buf_reset(&http->wire_buf);
 	nghttp2_session_del(http->h2);
 
 	return 0;
