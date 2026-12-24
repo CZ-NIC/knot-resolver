@@ -33,10 +33,12 @@ static inline void wb_movedata(struct wire_buf *wb, char *newbuf) {
 // Reallocate buffer memory copying valid data there; size is rounded up to mempool reusable ones
 static inline int wb_realloc(struct wire_buf *wb, size_t size) {
 	size = MAX(size, wb->min_size);
-	if (size > wb->max_size) {
+	const size_t max_reusable = mp_rawmem_max_reusable_size();
+	kr_require(wb->max_size <= max_reusable);  // support only reusable sizes
+	const size_t max_size = wb->max_size ? wb->max_size : max_reusable;
+	if (size > max_size) {
 		return ENOMEM;
 	}
-	kr_require(wb->max_size <= mp_rawmem_max_reusable_size());  // support only reusable sizes
 
 	char *newbuf = mp_rawmem_alloc(&size);
 	kr_require(newbuf);

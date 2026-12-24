@@ -62,7 +62,7 @@ struct wire_buf {
 	size_t end;      /**< Index at which the valid data of the buffer ends (exclusive). */
 
 	// public configuration:
-	size_t max_size;        /**< Maximal size of the buffer memory. (rw) */
+	size_t max_size;        /**< Maximal size of the buffer memory, zero for max reusable. (rw) */
 	size_t min_size;        /**< Minimal size of the buffer memory if allocated. (rw) */
 	size_t reserve_before;  /**< Free space before data, lazily maintained. (rw) */
 };
@@ -148,7 +148,7 @@ static inline void *wire_buf_free_space(const struct wire_buf *wb)
  * It is usually greater than the reserved space as reallocations increase the buffer size to its multiples.*/
 static inline size_t wire_buf_free_space_length(const struct wire_buf *wb)
 {
-	const size_t allowed_size = MIN(wb->buf_size, wb->max_size);
+	const size_t allowed_size = wb->max_size ? MIN(wb->buf_size, wb->max_size) : wb->buf_size;
 	if (kr_fails_assert(wb->end <= allowed_size))
 		return 0;
 	return (wb->buf) ? allowed_size - wb->end : 0;
@@ -212,10 +212,11 @@ static inline void wire_buf_init(struct wire_buf *wb, size_t max_size)
  * but with the maximal value keep using this function as a reminder of non-optimal memory consumption. */
 static inline int wire_buf_reserve_max(struct wire_buf *wb)
 {
-	if (wb->buf_size >= wb->max_size) {
+	const size_t max_size = wb->max_size ? wb->max_size : mp_rawmem_max_reusable_size();
+	if (wb->buf_size >= max_size) {
 		return kr_ok();
 	}
-	return wire_buf_free_space_reserve(wb, wb->max_size - wb->reserve_before - wire_buf_data_length(wb));
+	return wire_buf_free_space_reserve(wb, max_size - wb->reserve_before - wire_buf_data_length(wb));
 }
 
 /** De-allocate the wire buffer's underlying memory.
