@@ -1888,14 +1888,17 @@ static enum protolayer_iter_cb_result pl_dns_dgram_unwrap(
 		const size_t msg_len = wire_buf_data_length(ctx->payload.wire_buf);
 		if (msg_len > MAX_DGRAM_LEN) {
 			session2_penalize(session);
+			wire_buf_reset(ctx->payload.wire_buf);
 			return protolayer_break(ctx, kr_error(EFBIG));
 		}
 
 		knot_pkt_t *pkt = produce_packet(
 				wire_buf_data(ctx->payload.wire_buf),
 				msg_len);
-		if (!pkt)
+		if (!pkt) {
+			wire_buf_reset(ctx->payload.wire_buf);
 			return protolayer_break(ctx, KNOT_EMALF);
+		}
 
 		int ret = worker_submit(session, ctx->comm, pkt);
 		wire_buf_reset(ctx->payload.wire_buf);

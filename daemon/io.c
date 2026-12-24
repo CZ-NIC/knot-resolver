@@ -65,12 +65,6 @@ static void handle_getbuf(uv_handle_t* handle, size_t suggested_size, uv_buf_t* 
 	buf->len = wire_buf_free_space_length(wb);
 }
 
-static void udp_on_unwrapped(int status, struct session2 *session,
-                             const struct comm_info *comm, void *baton)
-{
-	wire_buf_reset(&session->wire_buf);
-}
-
 void udp_recv(uv_udp_t *handle, ssize_t nread, const uv_buf_t *buf,
 	const struct sockaddr *comm_addr, unsigned flags)
 {
@@ -106,7 +100,8 @@ void udp_recv(uv_udp_t *handle, ssize_t nread, const uv_buf_t *buf,
 		.src_addr = comm_addr
 	};
 	session2_unwrap(s, protolayer_payload_wire_buf(&s->wire_buf, true),
-			&in_comm, udp_on_unwrapped, NULL);
+			&in_comm, NULL, NULL);
+	wire_buf_reset(&s->wire_buf);
 }
 
 static int family_to_freebind_option(sa_family_t sa_family, int *level, int *name)
