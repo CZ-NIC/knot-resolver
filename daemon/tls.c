@@ -1373,7 +1373,6 @@ static void tls_protolayers_init(void)
 	protolayer_globals[PROTOLAYER_TYPE_TLS] = (struct protolayer_globals){
 		.sess_size = sizeof(struct pl_tls_sess_data),
 		.sess_deinit = pl_tls_sess_deinit,
-		.wire_buf_overhead = TLS_CHUNK_SIZE,
 		.sess_init = pl_tls_sess_init,
 		.unwrap = pl_tls_unwrap,
 		.wrap = pl_tls_wrap,

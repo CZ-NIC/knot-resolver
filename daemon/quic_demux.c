@@ -440,7 +440,6 @@ static void quic_demux_protolayers_init(void)
 {
 	protolayer_globals[PROTOLAYER_TYPE_QUIC_DEMUX] = (struct protolayer_globals) {
 		.sess_size = sizeof(struct pl_quic_demux_sess_data),
-		.wire_buf_overhead = MAX_QUIC_FRAME_SIZE,
 		.sess_init = pl_quic_demux_sess_init,
 		.sess_deinit = pl_quic_demux_sess_deinit,
 		.unwrap = pl_quic_demux_unwrap,

@@ -1070,7 +1070,6 @@ static void http_protolayers_init(void)
 	protolayer_globals[PROTOLAYER_TYPE_HTTP] = (struct protolayer_globals) {
 		.sess_size = sizeof(struct pl_http_sess_data),
 		.sess_deinit = pl_http_sess_deinit,
-		.wire_buf_overhead = HTTP_MAX_FRAME_SIZE,
 		.sess_init = pl_http_sess_init,
 		.unwrap = pl_http_unwrap,
 		.wrap = pl_http_wrap,

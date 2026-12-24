@@ -542,9 +542,6 @@ typedef enum protolayer_event_cb_result (*protolayer_event_cb)(
 typedef int (*protolayer_data_sess_init_cb)(struct session2 *session,
                                             void *data, void *param);
 
-/** Function type for determining the size of a layer's wire buffer overhead. */
-typedef size_t (*protolayer_wire_buf_overhead_cb)(bool outgoing);
-
 /** Function type for (de)initialization callback of layer iteration data.
  *
  * `ctx` points to the iteration context that `data` belongs to.
@@ -602,28 +599,6 @@ struct protolayer_globals {
 	 * The struct MUST begin with a `struct protolayer_data` member. If
 	 * no iteration struct is used by the layer, the value may be zero. */
 	size_t iter_size;
-
-	/** Number of bytes that this layer adds onto the session's wire buffer
-	 * by default. All overheads in a group are summed together to form the
-	 * resulting default wire buffer length.
-	 *
-	 * Ignored when `wire_buf_overhead_cb` is non-NULL. */
-	size_t wire_buf_overhead;
-
-	/** Called during session initialization to determine the number of
-	 * bytes that this layer adds onto the session's wire buffer.
-	 *
-	 * It is the dynamic version of `wire_buf_overhead`, which is ignored
-	 * when this is non-NULL. */
-	protolayer_wire_buf_overhead_cb wire_buf_overhead_cb;
-
-	/** Number of bytes that this layer adds onto the session's wire buffer
-	 * at most. All overheads in a group are summed together to form the
-	 * resulting default wire buffer length.
-	 *
-	 * If this is less than the default overhead, the default is used
-	 * instead. */
-	size_t wire_buf_max_overhead;
 
 	/** Called during session creation to initialize
 	 * layer-specific session data. The data is always provided

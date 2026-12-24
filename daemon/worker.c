@@ -1829,18 +1829,6 @@ static enum protolayer_event_cb_result pl_dns_dgram_event_unwrap(
 	return PROTOLAYER_EVENT_PROPAGATE;
 }
 
-static size_t pl_dns_dgram_wire_buf_overhead(bool outgoing)
-{
-	if (outgoing) {
-		if (the_resolver->upstream_opt_rr)
-			return knot_edns_get_payload(the_resolver->upstream_opt_rr);
-	} else {
-		if (the_resolver->downstream_opt_rr)
-			return knot_edns_get_payload(the_resolver->downstream_opt_rr);
-	}
-	return KNOT_WIRE_MAX_PKTSIZE;
-}
-
 static enum protolayer_iter_cb_result pl_dns_dgram_unwrap(
 		void *sess_data, void *iter_data, struct protolayer_iter_ctx *ctx)
 {
@@ -2207,11 +2195,6 @@ static knot_pkt_t *stream_produce_packet(struct session2 *session,
 		session2_penalize(session);
 		return NULL;
 	}
-	if (msg_len >= wb->max_size) {
-		*out_err = true;
-		session2_penalize(session);
-		return NULL;
-	}
 	if (wire_buf_data_length(wb) < msg_len + sizeof(uint16_t)) {
 		return NULL;
 	}
@@ -2418,14 +2401,11 @@ __attribute__((constructor))
 static void worker_protolayers_init(void)
 {
 	protolayer_globals[PROTOLAYER_TYPE_DNS_DGRAM] = (struct protolayer_globals){
-		.wire_buf_overhead_cb = pl_dns_dgram_wire_buf_overhead,
-		.wire_buf_max_overhead = KNOT_WIRE_MAX_PKTSIZE,
 		.unwrap = pl_dns_dgram_unwrap,
 		.event_unwrap = pl_dns_dgram_event_unwrap
 	};
 	protolayer_globals[PROTOLAYER_TYPE_DNS_UNSIZED_STREAM] = (struct protolayer_globals){
 		.sess_size = sizeof(struct pl_dns_stream_sess_data),
-		.wire_buf_overhead = KNOT_WIRE_MAX_PKTSIZE,
 		.sess_init = pl_dns_stream_sess_init,
 		.unwrap = pl_dns_dgram_unwrap,
 		.event_unwrap = pl_dns_stream_event_unwrap,
@@ -2433,7 +2413,6 @@ static void worker_protolayers_init(void)
 	};
 	const struct protolayer_globals stream_common = {
 		.sess_size = sizeof(struct pl_dns_stream_sess_data),
-		.wire_buf_overhead = KNOT_WIRE_MAX_PKTSIZE,
 		.sess_init = NULL, /* replaced in specific layers below */
 		.unwrap = pl_dns_stream_unwrap,
 		.wrap = pl_dns_stream_wrap,

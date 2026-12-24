@@ -77,8 +77,8 @@ basically a harder-to-catch memory leak. Since there usually is
 *something* pointing to the task, common leak detectors will not be able
 find such a leak.
 
-In addition to this, a session also holds a *wire buffer* – this is a
-fixed-length buffer we fill with DNS queries in the binary format
+In addition to this, a session also holds a *wire buffer* –
+this is a buffer we fill with DNS queries in the binary format
 defined by the DNS standard (called the *wire format*, hence the name
 *wire buffer*). This buffer is kept per-connection for TCP and
 per-endpoint for UDP and (a portion of it) is passed to the ``libuv``
@@ -261,7 +261,6 @@ A globals table for HTTP may look something like this:
    protolayer_globals[PROTOLAYER_TYPE_HTTP] = (struct protolayer_globals){
        .sess_size = sizeof(struct pl_http_sess_data),
        .sess_deinit = pl_http_sess_deinit,
-       .wire_buf_overhead = HTTP_MAX_FRAME_SIZE,
        .sess_init = pl_http_sess_init,
        .unwrap = pl_http_unwrap,
        .wrap = pl_http_wrap,

@@ -511,7 +511,7 @@ static void protolayer_payload_ensure_long_lived(struct protolayer_iter_ctx *ctx
 	if (kr_fails_assert(buf_len))
 		return;
 
-	struct wire_buf wb = { .max_size = buf_len };
+	struct wire_buf wb = { 0 };
 	wire_buf_free_space_reserve(&wb, buf_len);
 	void *buf = wire_buf_data(&wb);
 	kr_require(buf);
@@ -762,7 +762,6 @@ struct session2 *session2_new(enum session2_transport_type transport_type,
 	if (kr_fails_assert(grp->num_layers))
 		return NULL;
 
-	size_t wire_buf_length = 0;
 	ssize_t offsets[2 * grp->num_layers];
 	session_size += sizeof(offsets);
 
@@ -780,11 +779,6 @@ struct session2 *session2_new(enum session2_transport_type transport_type,
 
 		iter_offsets[i] = g->iter_size ? total_iter_data_size : -1;
 		total_iter_data_size += ALIGN_TO(g->iter_size, CPU_STRUCT_ALIGN);
-
-		size_t wire_buf_overhead = (g->wire_buf_overhead_cb)
-			? g->wire_buf_overhead_cb(outgoing)
-			: g->wire_buf_overhead;
-		wire_buf_length += wire_buf_overhead;
 	}
 	session_size += total_sess_data_size;
 	iter_ctx_size += total_iter_data_size;
@@ -803,10 +797,6 @@ struct session2 *session2_new(enum session2_transport_type transport_type,
 		.proto = proto,
 		.iter_ctx_size = iter_ctx_size,
 		.session_size = session_size,
-
-		.wire_buf = {
-			.max_size = wire_buf_length,
-		},
 	};
 
 	memcpy(&s->layer_data, offsets, sizeof(offsets));
