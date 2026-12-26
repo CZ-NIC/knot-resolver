@@ -121,10 +121,13 @@ Now, for **output**, the process is quite similar, just in reverse – We
 prepend the 16-bit message length and encode the resulting bytes using
 HTTP/2 and/or TLS. To save us some copying and memory allocations, we
 actually do not need to use any special wire buffer or other contiguous
-memory area mechanism. Instead, we leverage I/O vectors
+memory area mechanism. Instead, we may leverage I/O vectors
 (``struct iovec``) defined by POSIX, through which we basically provide
 the OS with multiple separate buffers and only tell it which order these
-buffers are supposed to be sent in.
+buffers are supposed to be sent in. Another, currently preferred, option
+is to use the wire buffer with some space reserved at the beginning,
+which can be later used for prepending, − see ``wire_buf.h`` for benefits
+of using this way.
 
 Isolation of protocols
 ----------------------
