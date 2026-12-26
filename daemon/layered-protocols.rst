@@ -371,14 +371,6 @@ provided payload. Note that the memory a payload points to is always
 owned by the system that had created it, so if a protocol requires extra
 resources for its transformation, it needs to manage it by itself.
 
-The ``struct protolayer_iter_ctx`` provides a convenient ``pool``
-member, using the ``knot_mm_t`` interface from Knot DNS. This can be
-used by layers to allocate additional memory, which will get freed
-automatically at the end of the context’s lifetime. If a layer has any
-special needs regarding resource allocation, it needs to take proper
-care of it by itself (preferably using its state struct), and free all
-of its allocated resources by itself in its deinitialization callbacks.
-
 Events
 ~~~~~~
 
