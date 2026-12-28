@@ -45,7 +45,7 @@ Conditions
    .. option:: subnets: <list of subnets>
 
       Identifies the client based on their source address.
-      This is the only mandatory part of each rule.
+      This is the only mandatory part of each rule (except for uuid-file rules).
       You may use ``[ 0.0.0.0/0, "::/0" ]`` to match all external requests.
 
    .. option:: dst-subnet: <string>
@@ -62,6 +62,16 @@ Conditions
 
       List of protocols for the query; subset of:
       ``udp53``, ``tcp53``, ``dot``, ``doh``, ``doq``.
+
+   .. option:: uuid-file: <path>
+
+      Identifies the client based on the uuid passed as part of a request sent
+      over DoH. The file only supports line-separated UUIDs (:rfc:`9562`).
+      You can combine this directly with ``answer: allow`` or ``tags:``.
+      
+      Match by UUID has the highest priority among the rules.
+      Without a successful match, the query falls on other rules,
+      so you most likely want to have another rule which refuses everyone else.
 
 Actions
 -------

@@ -8,6 +8,7 @@
 #include "lib/cache/cdb_lmdb.h"
 
 #include <stdlib.h>
+#include <ctype.h>
 #include <lmdb.h>
 
 
@@ -1428,6 +1429,106 @@ int kr_view_insert_action(const char *subnet, const char *dst_subnet,
 	return ruledb_op(write, &key, &val, 1);
 }
 
+static const uint8_t KEY_VIEW_UUID[1] = "u";
+
+#define KR_UUID_STRLEN 36
+
+static knot_db_val_t uuid_key_build(uint8_t key_data[KEY_MAXLEN], const uint8_t uuid[KR_UUID_BYTES])
+{
+	knot_db_val_t key;
+	key.data = &key_data[sizeof(KEY_VIEW_UUID)];
+	key.len = KR_UUID_BYTES;
+	memcpy(key.data, uuid, key.len);
+	KEY_PREPEND(key, KEY_VIEW_UUID);
+	return key;
+}
+
+static int hexval(char c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	if (c >= 'A' && c <= 'F')
+		return c - 'A' + 10;
+	return -1;
+}
+
+int kr_uuid_parse(const char *s, uint8_t out[KR_UUID_BYTES])
+{
+	if (!s || strlen(s) != KR_UUID_STRLEN)
+		return kr_error(EINVAL);
+
+	int j = 0;
+	for (int i = 0; i < KR_UUID_STRLEN; ) {
+		if (i == 8 || i == 13 || i == 18 || i == 23) {
+			if (s[i++] != '-')
+				return -1;
+			continue;
+		}
+		int hi = hexval(s[i]), lo = hexval(s[i + 1]);
+		if (hi < 0 || lo < 0)
+			return -1;
+
+		out[j++] = hi * 16 + lo;
+		i += 2;
+	}
+	return 0;
+}
+
+int kr_view_load_uuids(const char *path, const char *action)
+{
+	if (!path || !action)
+		return kr_error(EINVAL);
+
+	ENSURE_the_rules;
+
+	FILE *f = fopen(path, "r");
+	if (!f) {
+		int err = errno;
+		kr_log_error(RULES, "failed to open UUID file %s: %s\n",
+				path, strerror(err));
+		return kr_error(err);
+	}
+	const int action_len = strlen(action);
+	uint8_t key_data[KEY_MAXLEN];
+	knot_db_val_t val = { .data = (void *)action,
+		.len = action_len };
+	knot_db_val_t key;
+
+	char *line = NULL;
+	size_t line_cap = 0, lineno = 0;
+	ssize_t n;
+	int ret = 0;
+
+	while ((n = getline(&line, &line_cap, f)) != -1) {
+		lineno++;
+		while (n > 0 && isspace((unsigned char)line[n - 1]))
+			line[--n] = '\0';
+		if (n == 0 || line[0] == '#')
+			continue;
+
+		uint8_t uuid[KR_UUID_BYTES];
+		if (n != KR_UUID_STRLEN || kr_uuid_parse(line, uuid) != 0) {
+			kr_log_error(RULES, "%s:%zu: invalid UUID, see RFC 9562 section 4. UUID Format\n",
+					path, lineno);
+			ret = kr_error(EINVAL);
+			break;
+		}
+		key = uuid_key_build(key_data, uuid);
+		// no use having multiple values currently; we might warn on redefinition, too.
+		ret = ruledb_op(remove, &key, 1);  kr_assert(ret == 0 || ret == 1);
+		ret = ruledb_op(write, &key, &val, 1);
+		if (ret)
+			break;
+	}
+	if (ret == 0 && ferror(f))
+		ret = kr_error(EIO);
+	free(line);
+	(void)fclose(f);
+	return ret;
+}
+
 static enum kr_proto req_proto(const struct kr_request *req)
 {
 	if (!req->qsource.addr)
@@ -1449,7 +1550,7 @@ static bool req_proto_matches(const struct kr_request *req, kr_proto_set proto_s
 	kr_proto_set mask = 1 << req_proto(req);
 	return mask & proto_set;
 }
-static void log_action(const struct kr_request *req, knot_db_val_t act)
+static void log_action(const struct kr_request *req, knot_db_val_t act, bool by_uuid)
 {
 	if (!kr_log_is_debug(RULES, req))
 		return;
@@ -1457,7 +1558,23 @@ static void log_action(const struct kr_request *req, knot_db_val_t act)
 	char act_0t[act.len + 1];
 	memcpy(act_0t, act.data, act.len);
 	act_0t[act.len] = 0;
-	VERBOSE_MSG(req->rplan.initial, "=> view selected action: %s\n", act_0t);
+	VERBOSE_MSG(req->rplan.initial, "=> view selected action%s: %s\n",
+			(by_uuid ? " by UUID" : ""), act_0t);
+}
+
+int kr_view_uuid_select_action(const char *user_key, knot_db_val_t *selected)
+{
+	uint8_t uuid[KR_UUID_BYTES];
+	int ret = kr_uuid_parse(user_key, uuid);
+	if (ret != 0)
+		return ret;
+	uint8_t key_data[KEY_MAXLEN];
+	knot_db_val_t val, key;
+	key = uuid_key_build(key_data, uuid);
+	ret = ruledb_op(read, &key, &val, 1);
+	if (ret == 0)
+		*selected = val;
+	return ret;
 }
 
 int kr_view_select_action(const struct kr_request *req, knot_db_val_t *selected)
@@ -1465,6 +1582,11 @@ int kr_view_select_action(const struct kr_request *req, knot_db_val_t *selected)
 	kr_require(the_rules);
 	const struct sockaddr * const addr = req->qsource.addr;
 	if (!addr) return kr_error(ENOENT); // internal request; LATER: act somehow?
+
+	if (req->qsource.user_key && kr_view_uuid_select_action(req->qsource.user_key, selected) == 0) {
+		log_action(req, *selected, true);
+		return kr_ok();
+	}
 
 	// Init the addr-based part of key; it's pretty static.
 	uint8_t key_data[KEY_MAXLEN];
@@ -1556,8 +1678,8 @@ int kr_view_select_action(const struct kr_request *req, knot_db_val_t *selected)
 					val.len  -= abytes;
 				}
 				// we passed everything; `val` contains just the action
-				log_action(req, val);
 				*selected = val;
+				log_action(req, *selected, false);
 				return kr_ok();
 			}
 			// Key matched but none of the condition variants;

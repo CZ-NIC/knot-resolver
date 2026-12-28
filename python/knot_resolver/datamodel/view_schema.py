@@ -1,6 +1,6 @@
 from typing import List, Literal, Optional
 
-from knot_resolver.datamodel.types import Float0_65535, IDPattern, IPNetwork
+from knot_resolver.datamodel.types import Float0_65535, IDPattern, IPNetwork, ReadableFile
 from knot_resolver.utils.modeling import ConfigSchema
 
 
@@ -28,6 +28,7 @@ class ViewSchema(ConfigSchema):
     ---
     subnets: Identifies the client based on his subnet.  Rule with more precise subnet takes priority.
     dst_subnet: Destination subnet, as an additional condition.
+    uuid_file: File containing uuids used to allow users querying over DoH.
     protocols: Transport protocol, as an additional condition.
     tags: Tags to link with other policy rules.
     tags_audit: Internal/tentative.  Additional tags for auditing of policy rules in dnstap output.
@@ -35,8 +36,9 @@ class ViewSchema(ConfigSchema):
     options: Configuration options for clients identified by the view.
     """
 
-    subnets: List[IPNetwork]
+    subnets: Optional[List[IPNetwork]] = None
     dst_subnet: Optional[IPNetwork] = None  # could be a list as well, iterated in template
+    uuid_file: Optional[ReadableFile] = None
     protocols: Optional[List[Literal["udp53", "tcp53", "dot", "doh", "doq"]]] = None
     tags: Optional[List[IDPattern]] = None
     tags_audit: Optional[List[IDPattern]] = None
@@ -44,5 +46,19 @@ class ViewSchema(ConfigSchema):
     options: ViewOptionsSchema = ViewOptionsSchema()
 
     def _validate(self) -> None:
+        # subnets
+        if self.subnets is None and self.uuid_file is None:
+            raise ValueError("'subnets' is required unless 'uuid-file' is configured")
+        # uuid_file can't do much right now
+        if self.uuid_file is not None:
+            if self.subnets is not None:
+                raise ValueError("'subnets' cannot be configured alongside uuid-file")
+            if self.dst_subnet is not None:
+                raise ValueError("'dst_subnet' cannot be configured alongside uuid-file")
+            if self.protocols is not None and self.protocols is not [ "doh" ]:
+                raise ValueError("'protocols' cannot be modified alongside uuid-file")
+            if self.options != ViewOptionsSchema():
+                raise ValueError("'options' cannot be modified alongside uuid-file")
+        # tags/answer
         if bool(self.tags) == bool(self.answer):
             raise ValueError("exactly one of 'tags' and 'answer' must be configured")

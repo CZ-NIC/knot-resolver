@@ -714,6 +714,8 @@ static int data_chunk_recv_callback(nghttp2_session *h2, uint8_t flags, int32_t 
 		refuse_stream(h2, stream_id);
 		return 0;
 	}
+	if (!http_status_has_category(ctx->status, 2))
+		return 0;
 
 	struct wire_buf *wb = &ctx->wire_buf;
 
