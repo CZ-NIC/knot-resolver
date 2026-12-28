@@ -168,16 +168,7 @@ const char *protolayer_payload_name(enum protolayer_payload_type p)
 
 
 /* Forward decls. */
-static int session2_transport_pushv(struct session2 *s,
-                                    struct iovec *iov, int iovcnt,
-                                    bool iov_short_lived,
-                                    const struct comm_info *comm,
-                                    protolayer_finished_cb cb, void *baton);
-static inline int session2_transport_push(struct session2 *s,
-                                          char *buf, size_t buf_len,
-                                          bool buf_short_lived,
-                                          const struct comm_info *comm,
-                                          protolayer_finished_cb cb, void *baton);
+static int session2_transport_push(struct protolayer_iter_ctx *ctx);
 static int session2_transport_event(struct session2 *s,
                                     enum protolayer_event_type event,
                                     void *baton);
@@ -189,25 +180,6 @@ static size_t iovecs_size(const struct iovec *iov, int cnt)
 		sum += iov[i].iov_len;
 	}
 	return sum;
-}
-
-static size_t iovecs_copy(void *dest, const struct iovec *iov, int cnt,
-                          size_t max_len)
-{
-	const size_t pld_size = iovecs_size(iov, cnt);
-	const size_t copy_size = MIN(max_len, pld_size);
-	char *cur = dest;
-	size_t remaining = copy_size;
-	for (int i = 0; i < cnt && remaining; i++) {
-		size_t l = iov[i].iov_len;
-		size_t to_copy = MIN(l, remaining);
-		memcpy(cur, iov[i].iov_base, to_copy);
-		remaining -= l;
-		cur += l;
-	}
-
-	kr_assert(remaining == 0 && (cur - (char *)dest) == copy_size);
-	return copy_size;
 }
 
 size_t protolayer_payload_size(const struct protolayer_payload *payload)
@@ -258,6 +230,35 @@ size_t protolayer_payload_copy(void *dest,
 	} else {
 		kr_assert(false && "Invalid payload type");
 		return 0;
+	}
+}
+
+/** Convert pointers to payload data to iovec;
+ * possibly use iovecmem as a storage. */
+static void protolayer_payload_to_iovec(struct iovec **iov, int *iovcnt,
+                                               const struct protolayer_payload *payload,
+                                               struct iovec *iovecmem)
+{
+	switch (payload->type) {
+	case PROTOLAYER_PAYLOAD_WIRE_BUF:
+		iovecmem->iov_base = wire_buf_data(payload->wire_buf);
+		iovecmem->iov_len  = wire_buf_data_length(payload->wire_buf);
+		*iov    = iovecmem;
+		*iovcnt = 1;
+		break;
+	case PROTOLAYER_PAYLOAD_BUFFER:
+		iovecmem->iov_base = payload->buffer.buf;
+		iovecmem->iov_len  = payload->buffer.len;
+		*iov    = iovecmem;
+		*iovcnt = 1;
+		break;
+	case PROTOLAYER_PAYLOAD_IOVEC:
+		*iov    = payload->iovec.iov;
+		*iovcnt = payload->iovec.cnt;
+		break;
+	default:
+		kr_require(false && "Invalid payload type");
+		break;
 	}
 }
 
@@ -450,52 +451,6 @@ static int protolayer_iter_ctx_finish(struct protolayer_iter_ctx *ctx, int ret)
 	return ret;
 }
 
-static void protolayer_push_finished(int status, struct session2 *s, const struct comm_info *comm, void *baton)
-{
-	struct protolayer_iter_ctx *ctx = baton;
-	ctx->status = status;
-	protolayer_iter_ctx_finish(ctx, PROTOLAYER_RET_NORMAL);
-}
-
-/** Pushes the specified protocol layer's payload to the session's transport. */
-static int protolayer_push(struct protolayer_iter_ctx *ctx)
-{
-	struct session2 *session = ctx->session;
-
-	if (kr_log_is_debug(PROTOLAYER, NULL)) {
-		VERBOSE_LOG(session, "Pushing %s\n",
-				protolayer_payload_name(ctx->payload.type));
-	}
-
-	switch (ctx->payload.type) {
-	case PROTOLAYER_PAYLOAD_WIRE_BUF:
-		// keep wire_buf data alive without copying until finishing iter_ctx
-		protolayer_payload_ensure_long_lived(ctx);
-		session2_transport_push(session,
-				wire_buf_data(ctx->payload.wire_buf), wire_buf_data_length(ctx->payload.wire_buf),
-				ctx->payload.short_lived,  // false now
-				ctx->comm, protolayer_push_finished, ctx);
-		break;
-	case PROTOLAYER_PAYLOAD_BUFFER:
-		session2_transport_push(session,
-				ctx->payload.buffer.buf, ctx->payload.buffer.len,
-				ctx->payload.short_lived,
-				ctx->comm, protolayer_push_finished, ctx);
-		break;
-	case PROTOLAYER_PAYLOAD_IOVEC:
-		session2_transport_pushv(session,
-				ctx->payload.iovec.iov, ctx->payload.iovec.cnt,
-				ctx->payload.short_lived,
-				ctx->comm, protolayer_push_finished, ctx);
-		break;
-	default:
-		kr_assert(false && "Invalid payload type");
-		return kr_error(EINVAL);
-	}
-
-	return PROTOLAYER_RET_ASYNC;
-}
-
 static void protolayer_payload_ensure_long_lived(struct protolayer_iter_ctx *ctx)
 {
 	if (!ctx->payload.short_lived)
@@ -598,7 +553,7 @@ static int protolayer_step(struct protolayer_iter_ctx *ctx)
 		if (ctx->action == PROTOLAYER_ITER_ACTION_CONTINUE) {
 			if (protolayer_iter_ctx_is_last(ctx)) {
 				if (ctx->direction == PROTOLAYER_WRAP)
-					return protolayer_push(ctx);
+					return session2_transport_push(ctx);
 
 				return protolayer_iter_ctx_finish(
 						ctx, PROTOLAYER_RET_NORMAL);
@@ -1333,51 +1288,33 @@ void session2_init_request(struct session2 *s, struct kr_request *req)
 	}
 }
 
-
-struct session2_pushv_ctx {
-	struct session2 *session;
-	protolayer_finished_cb cb;
-	const struct comm_info *comm;
-	void *baton;
-
-	char *async_buf;
-};
-
-static void session2_transport_parent_pushv_finished(int status,
-                                                     struct session2 *session,
-                                                     const struct comm_info *comm,
-                                                     void *baton)
+static void session2_transport_push_finished(int status, void *baton)
 {
-	struct session2_pushv_ctx *ctx = baton;
-	if (ctx->cb)
-		ctx->cb(status, ctx->session, comm, ctx->baton);
-	free(ctx->async_buf);
-	free(ctx);
+	struct protolayer_iter_ctx *iter_ctx = baton;
+	if (iter_ctx->payload.type == PROTOLAYER_PAYLOAD_WIRE_BUF) {
+		wire_buf_reset(iter_ctx->payload.wire_buf);
+	}
+	iter_ctx->status = status;
+	protolayer_iter_ctx_finish(iter_ctx, PROTOLAYER_RET_NORMAL);
 }
 
-static void session2_transport_pushv_finished(int status, struct session2_pushv_ctx *ctx)
+static void session2_transport_push_finished_send(uv_udp_send_t *req, int status)
 {
-	if (ctx->cb)
-		ctx->cb(status, ctx->session, ctx->comm, ctx->baton);
-	free(ctx->async_buf);
-	free(ctx);
-}
-
-static void session2_transport_udp_queue_pushv_finished(int status, void *baton)
-{
-	session2_transport_pushv_finished(status, baton);
-}
-
-static void session2_transport_udp_pushv_finished(uv_udp_send_t *req, int status)
-{
-	session2_transport_pushv_finished(status, req->data);
+	session2_transport_push_finished(status, req->data);
 	free(req);
 }
 
-static void session2_transport_stream_pushv_finished(uv_write_t *req, int status)
-{
-	session2_transport_pushv_finished(status, req->data);
+static void session2_transport_push_finished_write(uv_write_t *req, int status) {
+	session2_transport_push_finished(status, req->data);
 	free(req);
+}
+
+static void session2_transport_push_finished_parent(int status,
+                                            struct session2 *session,
+                                            const struct comm_info *comm,
+                                            void *baton)
+{
+	session2_transport_push_finished(status, baton);
 }
 
 #if ENABLE_XDP
@@ -1395,36 +1332,12 @@ static void xdp_tx_waker(uv_idle_t *handle)
 	/* LATER(opt.): it _might_ be better for performance to do these two steps
 	 * at different points in time */
 	while (queue_len(xhd->tx_waker_queue)) {
-		struct session2_pushv_ctx *ctx = queue_head(xhd->tx_waker_queue);
-		if (ctx->cb)
-			ctx->cb(kr_ok(), ctx->session, ctx->comm, ctx->baton);
-		free(ctx);
+		struct protolayer_iter_ctx *ctx = queue_head(xhd->tx_waker_queue);
+		session2_transport_push_finished(kr_ok(), ctx);
 		queue_pop(xhd->tx_waker_queue);
 	}
 }
 #endif
-
-static void session2_transport_pushv_ensure_long_lived(
-		struct iovec **iov, int *iovcnt, bool iov_short_lived,
-		struct iovec *out_iovecmem, struct session2_pushv_ctx *ctx)
-{
-	if (!iov_short_lived)
-		return;
-
-	size_t iovsize = iovecs_size(*iov, *iovcnt);
-	if (kr_fails_assert(iovsize))
-		return;
-
-	void *buf = malloc(iovsize);
-	kr_require(buf);
-	iovecs_copy(buf, *iov, *iovcnt, iovsize);
-
-	ctx->async_buf = buf;
-	out_iovecmem->iov_base = buf;
-	out_iovecmem->iov_len = iovsize;
-	*iov = out_iovecmem;
-	*iovcnt = 1;
-}
 
 /// Count the total size of an iovec[] in bytes.
 static inline size_t iovec_sum(const struct iovec iov[], const int iovcnt)
@@ -1435,24 +1348,17 @@ static inline size_t iovec_sum(const struct iovec iov[], const int iovcnt)
 	return result;
 }
 
-static int session2_transport_pushv(struct session2 *s,
-                                    struct iovec *iov, int iovcnt,
-                                    bool iov_short_lived,
-                                    const struct comm_info *comm,
-                                    protolayer_finished_cb cb, void *baton)
+/** Pushes the specified protocol layer's payload to the session's transport. */
+static int session2_transport_push(struct protolayer_iter_ctx *iter_ctx)
 {
-	struct iovec iovecmem;
+	struct session2 *s = iter_ctx->session;
 	if (kr_fails_assert(s))
 		return kr_error(EINVAL);
-
-	struct session2_pushv_ctx *ctx = malloc(sizeof(*ctx));
-	kr_require(ctx);
-	*ctx = (struct session2_pushv_ctx){
-		.session = s,
-		.cb = cb,
-		.baton = baton,
-		.comm = comm
-	};
+	if (kr_log_is_debug(PROTOLAYER, NULL)) {
+		VERBOSE_LOG(s, "Pushing %s\n",
+				protolayer_payload_name(iter_ctx->payload.type));
+	}
+	const struct comm_info *comm = iter_ctx->comm;
 	int err_ret = kr_ok();
 
 	switch (s->transport.type) {
@@ -1472,20 +1378,23 @@ static int session2_transport_pushv(struct session2 *s,
 					goto exit_err;
 				}
 
+				struct iovec iovecmem, *iov; int iovcnt;
+				protolayer_payload_ensure_long_lived(iter_ctx);
+				protolayer_payload_to_iovec(&iov, &iovcnt, &iter_ctx->payload, &iovecmem);
+
 				/* TODO: support multiple iovecs properly? */
 				if (kr_fails_assert(iovcnt == 1)) {
 					err_ret = kr_error(EINVAL);
 					goto exit_err;
 				}
 
-				session2_transport_pushv_ensure_long_lived(
-						&iov, &iovcnt, iov_short_lived,
-						&iovecmem, ctx);
 				udp_queue_push(fd, comm->comm_addr, iov->iov_base, iov->iov_len,
-						session2_transport_udp_queue_pushv_finished,
-						ctx);
-				return kr_ok();
+						session2_transport_push_finished, iter_ctx);
+				return PROTOLAYER_RET_ASYNC;
 			} else {
+				struct iovec iovecmem, *iov; int iovcnt;
+				protolayer_payload_to_iovec(&iov, &iovcnt, &iter_ctx->payload, &iovecmem);
+
 				bool conn = s->outgoing && the_network->enable_connect_udp;
 				int ret = uv_udp_try_send((uv_udp_t*)handle, (uv_buf_t *)iov, iovcnt,
 								conn ? NULL : comm->comm_addr);
@@ -1497,23 +1406,26 @@ static int session2_transport_pushv(struct session2 *s,
 				}
 
 				if (false && ret == UV_EAGAIN) { // XXX: see uv_try_write() below
+					protolayer_payload_ensure_long_lived(iter_ctx);
+					protolayer_payload_to_iovec(&iov, &iovcnt, &iter_ctx->payload, &iovecmem);
+
 					uv_udp_send_t *req = malloc(sizeof(*req));
-					req->data = ctx;
-					session2_transport_pushv_ensure_long_lived(
-							&iov, &iovcnt, iov_short_lived,
-							&iovecmem, ctx);
+					req->data = iter_ctx;
 					ret = uv_udp_send(req, (uv_udp_t *)handle,
 							(uv_buf_t *)iov, iovcnt, comm->comm_addr,
-							session2_transport_udp_pushv_finished);
+							session2_transport_push_finished_send);
 					if (ret)
-						session2_transport_udp_pushv_finished(req, ret);
-					return ret;
+						session2_transport_push_finished_send(req, ret);
+					return ret < 0 ? ret : PROTOLAYER_RET_ASYNC;
 				}
 
-				session2_transport_pushv_finished(ret, ctx);
-				return ret;
+				session2_transport_push_finished(ret, iter_ctx);
+				return ret < 0 ? ret : PROTOLAYER_RET_NORMAL;
 			}
 		} else if (handle->type == UV_TCP) {
+			struct iovec iovecmem, *iov; int iovcnt;
+			protolayer_payload_to_iovec(&iov, &iovcnt, &iter_ctx->payload, &iovecmem);
+
 			int ret = uv_try_write((uv_stream_t *)handle, (uv_buf_t *)iov, iovcnt);
 			// XXX: queueing disabled for now if the OS can't accept the data.
 			//	Typically that happens when OS buffers are full.
@@ -1526,22 +1438,26 @@ static int session2_transport_pushv(struct session2 *s,
 				ret = 0;
 
 			if (false && ret == UV_EAGAIN) {
+				protolayer_payload_ensure_long_lived(iter_ctx);
+				protolayer_payload_to_iovec(&iov, &iovcnt, &iter_ctx->payload, &iovecmem);
+
 				uv_write_t *req = malloc(sizeof(*req));
-				req->data = ctx;
-				session2_transport_pushv_ensure_long_lived(
-						&iov, &iovcnt, iov_short_lived,
-						&iovecmem, ctx);
+				req->data = iter_ctx;
 				ret = uv_write(req, (uv_stream_t *)handle, (uv_buf_t *)iov, iovcnt,
-						session2_transport_stream_pushv_finished);
+						session2_transport_push_finished_write);
 				if (ret)
-					session2_transport_stream_pushv_finished(req, ret);
-				return ret;
+					session2_transport_push_finished_write(req, ret);
+				return ret < 0 ? ret : PROTOLAYER_RET_ASYNC;
 			}
 
-			session2_transport_pushv_finished(ret, ctx);
-			return ret;
+			session2_transport_push_finished(ret, iter_ctx);
+			return ret < 0 ? ret : PROTOLAYER_RET_NORMAL;
 #if ENABLE_XDP
 		} else if (handle->type == UV_POLL) {
+			struct iovec iovecmem, *iov; int iovcnt;
+			protolayer_payload_ensure_long_lived(iter_ctx); // is needed?
+			protolayer_payload_to_iovec(&iov, &iovcnt, &iter_ctx->payload, &iovecmem);
+
 			xdp_handle_data_t *xhd = handle->data;
 			if (kr_fails_assert(xhd && xhd->socket)) {
 				err_ret = kr_error(EIO);
@@ -1553,10 +1469,6 @@ static int session2_transport_pushv(struct session2 *s,
 				err_ret = kr_error(EINVAL);
 				goto exit_err;
 			}
-
-			session2_transport_pushv_ensure_long_lived(
-					&iov, &iovcnt, iov_short_lived,
-					&iovecmem, ctx);
 
 			knot_xdp_msg_t msg;
 
@@ -1577,11 +1489,11 @@ static int session2_transport_pushv(struct session2 *s,
 			uint32_t sent;
 			int ret = knot_xdp_send(xhd->socket, &msg, 1, &sent);
 
-			queue_push(xhd->tx_waker_queue, ctx);
+			queue_push(xhd->tx_waker_queue, iter_ctx);
 			uv_idle_start(&xhd->tx_waker, xdp_tx_waker);
 			kr_log_debug(XDP, "pushed a packet, ret = %d\n", ret);
 
-			return kr_ok();
+			return PROTOLAYER_RET_ASYNC;
 #endif
 		} else {
 			kr_assert(false && "Unsupported handle");
@@ -1595,11 +1507,10 @@ static int session2_transport_pushv(struct session2 *s,
 			err_ret = kr_error(EINVAL);
 			goto exit_err;
 		}
-		int ret = session2_wrap(parent,
-				protolayer_payload_iovec(iov, iovcnt, iov_short_lived),
+		return session2_wrap(parent,
+				iter_ctx->payload,
 				comm, NULL/*req*/,
-			  	session2_transport_parent_pushv_finished, ctx);
-		return (ret < 0) ? ret : kr_ok();
+				session2_transport_push_finished_parent, iter_ctx);
 
 	default:
 		kr_assert(false && "Invalid transport");
@@ -1608,46 +1519,8 @@ static int session2_transport_pushv(struct session2 *s,
 	}
 
 exit_err:
-	session2_transport_pushv_finished(err_ret, ctx);
+	session2_transport_push_finished(err_ret, iter_ctx);
 	return err_ret;
-}
-
-struct push_ctx {
-	struct iovec iov;
-	protolayer_finished_cb cb;
-	void *baton;
-};
-
-static void session2_transport_single_push_finished(int status,
-                                                    struct session2 *s,
-                                                    const struct comm_info *comm,
-                                                    void *baton)
-{
-	struct push_ctx *ctx = baton;
-	if (ctx->cb)
-		ctx->cb(status, s, comm, ctx->baton);
-	free(ctx);
-}
-
-static inline int session2_transport_push(struct session2 *s,
-                                          char *buf, size_t buf_len,
-                                          bool buf_short_lived,
-                                          const struct comm_info *comm,
-                                          protolayer_finished_cb cb, void *baton)
-{
-	struct push_ctx *ctx = malloc(sizeof(*ctx));
-	kr_require(ctx);
-	*ctx = (struct push_ctx){
-		.iov = {
-			.iov_base = buf,
-			.iov_len = buf_len
-		},
-		.cb = cb,
-		.baton = baton
-	};
-
-	return session2_transport_pushv(s, &ctx->iov, 1, buf_short_lived, comm,
-			session2_transport_single_push_finished, ctx);
 }
 
 static void on_session2_handle_close(uv_handle_t *handle)
