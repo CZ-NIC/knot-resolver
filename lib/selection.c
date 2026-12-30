@@ -40,6 +40,7 @@ static const char *kr_selection_error_str(enum kr_selection_error err) {
 		X(TLS_HANDSHAKE_FAILED);
 		X(TCP_CONNECT_FAILED);
 		X(TCP_CONNECT_TIMEOUT);
+		X(UDP_SEND_FAILED);
 		X(REFUSED);
 		X(SERVFAIL);
 		X(FORMERR);
@@ -657,6 +658,7 @@ void error(struct kr_query *qry, struct address_state *addr_state,
 		 * to UDP timeouts, so we handle them (almost) the same way. */
 		/* fall-through */
 	case KR_SELECTION_TLS_HANDSHAKE_FAILED:
+	case KR_SELECTION_UDP_SEND_FAILED:
 	case KR_SELECTION_QUERY_TIMEOUT:
 		qry->server_selection.local_state->timeouts++;
 		server_timeout(qry, transport, addr_state, &qry->request->ctx->cache);

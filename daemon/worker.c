@@ -910,9 +910,16 @@ static int transmit(struct qr_task *task)
 					kr_straddr(out_comm.comm_addr), uv_strerror(ret));
 		}
 	}
-	ret = qr_task_send(task, session, &out_comm, task->pktbuf);
+	if (!ret) {
+		ret = qr_task_send(task, session, &out_comm, task->pktbuf);
+	}
 	if (ret) {
 		session2_close(session);
+		if ((ret == kr_error(ENETUNREACH)) || (ret == kr_error(EHOSTUNREACH))) {
+			struct kr_query *qry = task_get_last_pending_query(task);
+			qry->server_selection.error(qry, task->transport, KR_SELECTION_UDP_SEND_FAILED);
+			return kr_error(EAGAIN);
+		}
 		return ret;
 	}
 
@@ -1107,7 +1114,11 @@ static int udp_task_step(struct qr_task *task,
 	int err = transmit(task);
 	if (err) {
 		subreq_finalize(task, packet_source, packet);
-		return qr_task_finalize(task, KR_STATE_FAIL);
+		if (err == kr_error(EAGAIN)) {
+			return qr_task_step(task, packet_source, NULL);
+		} else {
+			return qr_task_finalize(task, KR_STATE_FAIL);
+		}
 	}
 
 	/* Announce and start subrequest.
