@@ -996,6 +996,16 @@ static enum protolayer_iter_cb_result pl_quic_conn_wrap(void *sess_data,
 			return protolayer_break(ctx, kr_ok());
 		}
 
+		/* ngtcp2 has written the path this packet belongs to; after a
+		 * client migrated (or its NAT rebound) that is not where the
+		 * query came from, so make the UDP layer send it there. */
+		if (conn->path->remote.addrlen && ctx->comm->comm_addr
+		    && kr_sockaddr_cmp(ctx->comm->comm_addr,
+				       conn->path->remote.addr) != 0) {
+			ctx->comm->comm_addr = conn->path->remote.addr;
+			ctx->comm->src_addr = conn->path->remote.addr;
+		}
+
 		wire_buf_consume(ctx->payload.wire_buf, nwrite);
 	}
 

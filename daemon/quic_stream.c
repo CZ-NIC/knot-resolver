@@ -12,7 +12,7 @@
 /* forward declaration */
 static int send_stream(struct pl_quic_stream_sess_data *stream,
 		struct protolayer_iter_ctx *ctx, uint8_t *data,
-		size_t len, bool fin, ngtcp2_ssize *sent);
+		size_t len, bool fin, ngtcp2_ssize *sent, ngtcp2_path_storage *ps);
 
 static enum protolayer_iter_cb_result pl_quic_stream_unwrap(void *sess_data,
 		void *iter_data, struct protolayer_iter_ctx *ctx)
@@ -105,8 +105,9 @@ static enum protolayer_iter_cb_result pl_quic_stream_wrap(void *sess_data,
 		}
 
 		bool fin = (((node_t *)uo->node.next)->next == NULL)/* && ignore_last == 0 */;
+		ngtcp2_path_storage ps;
 		int nwrite = send_stream(stream, ctx, uo->buf + uf, uo->len - uf - 0/* ignore_last*/,
-				fin, &sent);
+				fin, &sent, &ps);
 		if (nwrite < 0) {
 			if (nwrite == NGTCP2_ERR_NOMEM) {
 				kr_log_error(DOQ, "Insufficient memory available\n");
@@ -130,10 +131,19 @@ static enum protolayer_iter_cb_result pl_quic_stream_wrap(void *sess_data,
 			finished_baton = ctx->finished_cb_baton;
 		}
 
+		/* send it where ngtcp2 wants it, which after a migration
+		 * need not be where the query came from */
+		struct comm_info out_comm = *ctx->comm;
+		if (ps.path.remote.addrlen) {
+			out_comm.comm_addr = (const struct sockaddr *)ps.path.remote.addr;
+			out_comm.src_addr = out_comm.comm_addr;
+		}
+		if (ps.path.local.addrlen)
+			out_comm.dst_addr = (const struct sockaddr *)ps.path.local.addr;
 		session2_wrap_after(stream->h.session->transport.parent,
 				PROTOLAYER_TYPE_QUIC_CONN,
 				ctx->payload,
-				ctx->comm,
+				&out_comm,
 				finished_cb,
 				finished_baton);
 	} while (sent > 0 && sent_msgs < QUIC_MAX_SEND_PER_RECV);
@@ -148,7 +158,7 @@ static enum protolayer_iter_cb_result pl_quic_stream_wrap(void *sess_data,
 
 static int send_stream(struct pl_quic_stream_sess_data *stream,
 		struct protolayer_iter_ctx *ctx, uint8_t *data,
-		size_t len, bool fin, ngtcp2_ssize *sent)
+		size_t len, bool fin, ngtcp2_ssize *sent, ngtcp2_path_storage *ps)
 {
 	if (!stream->conn_ref || !QUIC_CAN_SEND(stream->conn_ref)) {
 		return kr_error(ENODATA);
@@ -160,13 +170,13 @@ static int send_stream(struct pl_quic_stream_sess_data *stream,
 	ngtcp2_vec vec = { .base = data, .len = len };
 	ngtcp2_pkt_info pi = { .ecn = NGTCP2_ECN_NOT_ECT, };
 
-	const ngtcp2_path *path = ngtcp2_conn_get_path(stream->conn);
-
-	ngtcp2_conn_info info = { 0 };
-	ngtcp2_conn_get_conn_info(stream->conn, &info);
+	/* ngtcp2 tells which path each packet belongs to; it must not be
+	 * written into its own current path (ngtcp2_conn_get_path()), that
+	 * corrupts the connection when the client migrates. */
+	ngtcp2_path_storage_zero(ps);
 
 	int nwrite = ngtcp2_conn_writev_stream(stream->conn,
-			(ngtcp2_path *)path, &pi,
+			&ps->path, &pi,
 			wire_buf_free_space(ctx->payload.wire_buf),
 			wire_buf_free_space_length(ctx->payload.wire_buf),
 			sent, fl, stream_id, &vec,
