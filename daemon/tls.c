@@ -979,6 +979,7 @@ static int pl_tls_sess_server_init(struct session2 *session,
 	}
 
 	tls->client_side = false;
+	tls->unwrap_buf.min_size = 4096;
 	tls->unwrap_buf.max_size = UNWRAP_BUF_SIZE;
 
 	gnutls_transport_set_pull_function(tls->tls_session, kres_gnutls_pull);
@@ -1056,6 +1057,7 @@ static int pl_tls_sess_client_init(struct session2 *session,
 	}
 
 	tls->client_side = true;
+	tls->unwrap_buf.min_size = 4096;
 	tls->unwrap_buf.max_size = UNWRAP_BUF_SIZE;
 
 	gnutls_transport_set_pull_function(tls->tls_session, kres_gnutls_pull);

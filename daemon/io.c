@@ -162,6 +162,7 @@ static int pl_tcp_sess_init(struct session2 *session,
 		.comm_addr = peer,
 		.src_addr = peer
 	};
+	session->wire_buf.min_size = 4096;
 	return 0;
 }
 

@@ -758,7 +758,7 @@ static int submit_to_wirebuffer(struct pl_http_sess_data *ctx)
 
 	ret = 0;
 	session2_unwrap_after(ctx->h.session, PROTOLAYER_TYPE_HTTP,
-			protolayer_payload_wire_buf(wb, false),
+			protolayer_payload_wire_buf(wb, true),
 			NULL, NULL, NULL);
 cleanup:
 	http_cleanup_stream(ctx);
